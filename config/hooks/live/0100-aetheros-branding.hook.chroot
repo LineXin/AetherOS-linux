@@ -37,7 +37,10 @@ if command -v gtk-update-icon-cache >/dev/null 2>&1; then
     gtk-update-icon-cache -f /usr/share/icons/hicolor || true
 fi
 
-# Render AetherOS SVG logo to PNG for Calamares branding, icon theme, and replace Debian installer assets
+# Remove Debian emblem/logo SVGs so PNG replacements are picked up by GNOME Settings
+find /usr/share/icons /usr/share/pixmaps -type f \( -name 'emblem-debian*' -o -name 'debian-logo*' \) -delete 2>/dev/null || true
+
+# Render AetherOS PNG logo for Calamares branding, icon theme, and replace Debian assets
 if command -v python3 >/dev/null 2>&1; then
     python3 - <<'PY' || true
 import os
@@ -54,12 +57,23 @@ for size in [48, 64, 128, 256]:
     os.makedirs(d, exist_ok=True)
     pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(src, size, size, True)
     pb.savev(f"{d}/aetheros.png", "png", [], [])
+    pb.savev(f"{d}/distributor-logo.png", "png", [], [])
+    em = f"/usr/share/icons/hicolor/{size}x{size}/emblems"
+    os.makedirs(em, exist_ok=True)
+    pb.savev(f"{em}/emblem-debian.png", "png", [], [])
+    pb.savev(f"{em}/emblem-debian-symbolic.png", "png", [], [])
 pb128 = GdkPixbuf.Pixbuf.new_from_file_at_scale(src, 128, 128, True)
 pb128.savev("/usr/share/pixmaps/install-debian.png", "png", [], [])
 pb128.savev("/usr/share/pixmaps/debian-logo.png", "png", [], [])
-pb256 = GdkPixbuf.Pixbuf.new_from_file_at_scale(src, 256, 256, True)
-pb256.savev("/usr/share/icons/hicolor/256x256/apps/distributor-logo.png", "png", [], [])
 PY
+fi
+
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    for theme_dir in /usr/share/icons/*; do
+        if [ -f "$theme_dir/index.theme" ]; then
+            gtk-update-icon-cache -f "$theme_dir" || true
+        fi
+    done
 fi
 
 rm -f /usr/share/applications/install-debian.desktop \
