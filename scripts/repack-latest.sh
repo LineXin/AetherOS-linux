@@ -9,9 +9,9 @@ VERSION="13.8.0"
 DE="${1:-${AETHEROS_DE:-xfce}}"
 DE="$(printf '%s' "$DE" | tr '[:lower:]' '[:upper:]' | tr '[:upper:]' '[:lower:]')"
 case "$DE" in
-  xfce|gnome) ;;
+  xfce|gnome|i3) ;;
   *)
-    echo "ERROR: Unsupported desktop environment '$DE'. Choose 'xfce' or 'gnome'." >&2
+    echo "ERROR: Unsupported desktop environment '$DE'. Choose 'xfce', 'gnome', or 'i3'." >&2
     exit 2
     ;;
 esac
@@ -88,6 +88,11 @@ $SUDO cp -r --preserve=mode,timestamps "$ROOT/config/includes.chroot/." "$WORK/s
 if [ "$DE" != "gnome" ]; then
   $SUDO rm -f "$WORK/squashfs-root/usr/local/bin/aetherhub" \
               "$WORK/squashfs-root/usr/share/applications/aetherhub.desktop"
+fi
+if [ "$DE" != "i3" ]; then
+  $SUDO rm -rf "$WORK/squashfs-root/etc/skel/wallpapers" \
+               "$WORK/squashfs-root/etc/skel/.config/i3" \
+               "$WORK/squashfs-root/usr/local/bin/aetheros-i3-cheatsheet"
 fi
 
 # Install any newly added packages not yet present in the base squashfs

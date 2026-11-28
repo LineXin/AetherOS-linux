@@ -19,8 +19,10 @@ on:
         default: "both"
         options:
           - both
+          - all
           - xfce
           - gnome
+          - i3
 
 permissions:
   contents: write
@@ -41,6 +43,8 @@ jobs:
           mkdir -p release-assets
           if [ "$EDITIONS" = "both" ]; then
             TARGETS="xfce gnome"
+          elif [ "$EDITIONS" = "all" ]; then
+            TARGETS="xfce gnome i3"
           else
             TARGETS="$EDITIONS"
           fi

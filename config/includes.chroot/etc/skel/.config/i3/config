@@ -1,0 +1,185 @@
+# AetherOS i3 configuration (based on https://github.com/kilib1k)
+# Please see https://i3wm.org/docs/userguide.html for a complete reference.
+
+set $mod Mod4
+
+# Font for window titles and bar
+font pango:JetBrains Mono 8
+
+# Start XDG autostart .desktop files using dex
+exec --no-startup-id dex --autostart --environment i3
+
+# Lock screen before suspend using i3lock
+exec --no-startup-id xss-lock --transfer-sleep-lock -- i3lock -c 111113 --nofork
+
+# System tray network manager
+exec --no-startup-id nm-applet
+
+# Keyboard layout (US/RU toggle with Alt+Shift)
+exec --no-startup-id "setxkbmap -model pc105 -layout us,ru -option grp:alt_shift_toggle"
+
+# Default wallpaper
+exec --no-startup-id "feh --bg-fill ~/wallpapers/img2.png"
+
+# Compositor
+exec --no-startup-id picom
+
+# Show keybindings & commands guide on first login
+exec --no-startup-id /usr/local/bin/aetheros-i3-cheatsheet
+
+# Gaps and borders
+gaps inner 10
+smart_gaps on
+default_border pixel 2
+
+# Window colors (derived from img2.png)
+client.focused          #e06236 #1c1d22 #e6dfd9 #e06236 #e06236
+client.unfocused        #3a383c #111113 #a69f98 #3a383c #3a383c
+client.focused_inactive #524844 #111113 #c8c0b8 #524844 #524844
+client.urgent           #ff5555 #111113 #e6dfd9 #ff5555 #ff5555
+
+# Use pactl to adjust volume
+set $refresh_i3status killall -SIGUSR1 i3status
+bindsym XF86AudioRaiseVolume exec --no-startup-id pactl set-sink-volume @DEFAULT_SINK@ +10% && $refresh_i3status
+bindsym XF86AudioLowerVolume exec --no-startup-id pactl set-sink-volume @DEFAULT_SINK@ -10% && $refresh_i3status
+bindsym XF86AudioMute exec --no-startup-id pactl set-sink-mute @DEFAULT_SINK@ toggle && $refresh_i3status
+bindsym XF86AudioMicMute exec --no-startup-id pactl set-source-mute @DEFAULT_SOURCE@ toggle && $refresh_i3status
+
+# Use Mouse+$mod to drag floating windows
+floating_modifier $mod
+tiling_drag modifier titlebar
+
+# Start kitty terminal
+bindsym $mod+q exec kitty
+
+# Kill focused window
+bindsym $mod+c kill
+
+# Start rofi application launcher
+bindsym $mod+r exec --no-startup-id rofi -show drun
+
+# Open keybindings & commands cheatsheet anytime
+bindsym $mod+F1 exec --no-startup-id /usr/local/bin/aetheros-i3-cheatsheet --force
+
+# Change focus
+bindsym $mod+j focus left
+bindsym $mod+k focus down
+bindsym $mod+l focus up
+bindsym $mod+semicolon focus right
+bindsym $mod+Left focus left
+bindsym $mod+Down focus down
+bindsym $mod+Up focus up
+bindsym $mod+Right focus right
+
+# Move focused window
+bindsym $mod+Shift+j move left
+bindsym $mod+Shift+k move down
+bindsym $mod+Shift+l move up
+bindsym $mod+Shift+semicolon move right
+bindsym $mod+Shift+Left move left
+bindsym $mod+Shift+Down move down
+bindsym $mod+Shift+Up move up
+bindsym $mod+Shift+Right move right
+
+# Split orientation
+bindsym $mod+h split h
+bindsym $mod+v split v
+
+# Fullscreen mode
+bindsym $mod+f fullscreen toggle
+
+# Change container layout (stacked, tabbed, toggle split)
+bindsym $mod+s layout stacking
+bindsym $mod+w layout tabbed
+bindsym $mod+e layout toggle split
+
+# Toggle tiling / floating
+bindsym $mod+space floating toggle
+
+# Focus parent container
+bindsym $mod+a focus parent
+
+# Screenshots (flameshot)
+bindsym Print exec flameshot gui
+bindsym $mod+Shift+s exec flameshot gui
+
+# Lock screen
+bindsym $mod+m exec --no-startup-id i3lock -c 111113
+
+# Workspaces
+set $ws1 "1"
+set $ws2 "2"
+set $ws3 "3"
+set $ws4 "4"
+set $ws5 "5"
+set $ws6 "6"
+set $ws7 "7"
+set $ws8 "8"
+set $ws9 "9"
+set $ws10 "10"
+
+# Switch to workspace
+bindsym $mod+1 workspace number $ws1
+bindsym $mod+2 workspace number $ws2
+bindsym $mod+3 workspace number $ws3
+bindsym $mod+4 workspace number $ws4
+bindsym $mod+5 workspace number $ws5
+bindsym $mod+6 workspace number $ws6
+bindsym $mod+7 workspace number $ws7
+bindsym $mod+8 workspace number $ws8
+bindsym $mod+9 workspace number $ws9
+bindsym $mod+0 workspace number $ws10
+
+# Move focused container to workspace
+bindsym $mod+Shift+1 move container to workspace number $ws1
+bindsym $mod+Shift+2 move container to workspace number $ws2
+bindsym $mod+Shift+3 move container to workspace number $ws3
+bindsym $mod+Shift+4 move container to workspace number $ws4
+bindsym $mod+Shift+5 move container to workspace number $ws5
+bindsym $mod+Shift+6 move container to workspace number $ws6
+bindsym $mod+Shift+7 move container to workspace number $ws7
+bindsym $mod+Shift+8 move container to workspace number $ws8
+bindsym $mod+Shift+9 move container to workspace number $ws9
+bindsym $mod+Shift+0 move container to workspace number $ws10
+
+# Reload / restart / exit i3
+bindsym $mod+Shift+c reload
+bindsym $mod+Shift+r restart
+bindsym $mod+Shift+e exec "i3-nagbar -t warning -m 'You pressed the exit shortcut. Do you really want to exit i3? This will end your X session.' -B 'Yes, exit i3' 'i3-msg exit'"
+
+# Resize window mode
+mode "resize" {
+        bindsym j resize shrink width 10 px or 10 ppt
+        bindsym k resize grow height 10 px or 10 ppt
+        bindsym l resize shrink height 10 px or 10 ppt
+        bindsym semicolon resize grow width 10 px or 10 ppt
+
+        bindsym Left resize shrink width 10 px or 10 ppt
+        bindsym Down resize grow height 10 px or 10 ppt
+        bindsym Up resize shrink height 10 px or 10 ppt
+        bindsym Right resize grow width 10 px or 10 ppt
+
+        bindsym Return mode "default"
+        bindsym Escape mode "default"
+        bindsym $mod+d mode "default"
+}
+
+bindsym $mod+d mode "resize"
+
+# Top i3bar with palette derived from img2.png
+bar {
+        status_command i3status
+        position top
+        height 26
+
+        colors {
+                background #111113
+                statusline #e6dfd9
+                separator  #3a383c
+
+                focused_workspace  #e06236 #e06236 #111113
+                active_workspace   #b54d2a #b54d2a #e6dfd9
+                inactive_workspace #1c1d22 #111113 #a69f98
+                urgent_workspace   #ff5555 #ff5555 #111113
+        }
+}

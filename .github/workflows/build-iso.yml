@@ -15,6 +15,7 @@ on:
         options:
           - xfce
           - gnome
+          - i3
       build_mode:
         description: "Build mode (fast_repack updates latest release; full_live_build builds from scratch)"
         required: true

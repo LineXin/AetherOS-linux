@@ -9,9 +9,9 @@ VERSION="13.8.0"
 DE="${1:-${AETHEROS_DE:-xfce}}"
 DE="$(printf '%s' "$DE" | tr '[:upper:]' '[:lower:]')"
 case "$DE" in
-  xfce|gnome) ;;
+  xfce|gnome|i3) ;;
   *)
-    echo "ERROR: Unsupported desktop environment '$DE'. Choose 'xfce' or 'gnome'." >&2
+    echo "ERROR: Unsupported desktop environment '$DE'. Choose 'xfce', 'gnome', or 'i3'." >&2
     exit 2
     ;;
 esac
@@ -44,6 +44,11 @@ cp -a "$ROOT/config" "$BUILD_DIR/config"
 if [ "$DE" != "gnome" ]; then
   rm -f "$BUILD_DIR/config/includes.chroot/usr/local/bin/aetherhub" \
         "$BUILD_DIR/config/includes.chroot/usr/share/applications/aetherhub.desktop"
+fi
+if [ "$DE" != "i3" ]; then
+  rm -rf "$BUILD_DIR/config/includes.chroot/etc/skel/wallpapers" \
+         "$BUILD_DIR/config/includes.chroot/etc/skel/.config/i3" \
+         "$BUILD_DIR/config/includes.chroot/usr/local/bin/aetheros-i3-cheatsheet"
 fi
 cp -f "$ROOT/config/packages/common.txt" "$BUILD_DIR/config/package-lists/common.list.chroot"
 cp -f "$ROOT/config/packages/${DE}.txt" "$BUILD_DIR/config/package-lists/desktop.list.chroot"

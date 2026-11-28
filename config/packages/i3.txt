@@ -1,0 +1,17 @@
+i3
+i3status
+i3lock
+xss-lock
+dex
+rofi
+picom
+feh
+flameshot
+pulseaudio-utils
+network-manager-gnome
+lightdm
+lightdm-gtk-greeter
+thunar
+pavucontrol
+xserver-xorg
+x11-xserver-utils
