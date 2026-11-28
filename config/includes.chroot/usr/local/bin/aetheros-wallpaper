@@ -1,8 +1,8 @@
 #!/bin/sh
 set -eu
-WALLPAPER="${1:-/usr/share/aetheros/branding/aetheros-wallpaper-mountain.svg}"
+WALLPAPER="${1:-/usr/share/aetheros/branding/img1.jpg}"
 case "$WALLPAPER" in
-  /usr/share/aetheros/branding/aetheros-wallpaper-mountain.svg|/usr/share/aetheros/branding/aetheros-wallpaper-abstract.svg) ;;
+  /usr/share/aetheros/branding/img1.jpg|/usr/share/aetheros/branding/img2.png|/usr/share/aetheros/branding/img3.jpg|/usr/share/aetheros/branding/img4.jpg) ;;
   *) echo "Wallpaper path is not an approved AetherOS asset" >&2; exit 2;;
 esac
 if command -v gsettings >/dev/null 2>&1 && [ "${XDG_CURRENT_DESKTOP:-}" = "GNOME" -o "${DESKTOP_SESSION:-}" = "gnome" ]; then

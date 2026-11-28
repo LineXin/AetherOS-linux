@@ -2,13 +2,23 @@
 <!DOCTYPE wallpapers SYSTEM "gnome-wp-list.dtd">
 <wallpapers>
   <wallpaper deleted="false">
-    <name>AetherOS Mountain</name>
-    <filename>/usr/share/backgrounds/aetheros-wallpaper-mountain.svg</filename>
+    <name>AetherOS Wallpaper 1</name>
+    <filename>/usr/share/backgrounds/img1.jpg</filename>
     <options>zoom</options>
   </wallpaper>
   <wallpaper deleted="false">
-    <name>AetherOS Abstract</name>
-    <filename>/usr/share/backgrounds/aetheros-wallpaper-abstract.svg</filename>
+    <name>AetherOS Wallpaper 2</name>
+    <filename>/usr/share/backgrounds/img2.png</filename>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>AetherOS Wallpaper 3</name>
+    <filename>/usr/share/backgrounds/img3.jpg</filename>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>AetherOS Wallpaper 4</name>
+    <filename>/usr/share/backgrounds/img4.jpg</filename>
     <options>zoom</options>
   </wallpaper>
 </wallpapers>

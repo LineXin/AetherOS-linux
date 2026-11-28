@@ -596,12 +596,20 @@ fn build_ui(app: &Application) {
     let wp_row = GtkBox::new(Orientation::Horizontal, 10);
     for (label, path) in [
         (
-            "Mountain dusk",
-            "/usr/share/aetheros/branding/aetheros-wallpaper-mountain.svg",
+            "Wallpaper 1",
+            "/usr/share/aetheros/branding/img1.jpg",
         ),
         (
-            "Graphite abstract",
-            "/usr/share/aetheros/branding/aetheros-wallpaper-abstract.svg",
+            "Wallpaper 2",
+            "/usr/share/aetheros/branding/img2.png",
+        ),
+        (
+            "Wallpaper 3",
+            "/usr/share/aetheros/branding/img3.jpg",
+        ),
+        (
+            "Wallpaper 4",
+            "/usr/share/aetheros/branding/img4.jpg",
         ),
     ] {
         let b = Button::with_label(label);

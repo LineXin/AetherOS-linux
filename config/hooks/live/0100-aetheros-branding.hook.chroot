@@ -23,14 +23,13 @@ if [ -f /etc/default/grub ]; then
         printf '\nGRUB_DISTRIBUTOR="AetherOS"\n' >> /etc/default/grub
     fi
 fi
-for asset in aetheros-wallpaper-mountain.svg aetheros-wallpaper-abstract.svg; do
+for asset in img1.jpg img2.png img3.jpg img4.jpg; do
     install -D -m 0644 "/usr/share/aetheros/branding/$asset" "/usr/share/backgrounds/$asset"
     install -D -m 0644 "/usr/share/aetheros/branding/$asset" "/usr/share/pixmaps/$asset"
 done
-install -D -m 0644 /usr/share/aetheros/branding/aetheros-logo.svg /usr/share/pixmaps/aetheros.svg
-install -D -m 0644 /usr/share/aetheros/branding/aetheros-logo.svg /usr/share/icons/hicolor/scalable/apps/aetheros.svg
-install -D -m 0644 /usr/share/aetheros/branding/aetheros-logo.svg /etc/skel/.face
-install -D -m 0644 /usr/share/aetheros/branding/aetheros-logo.svg /usr/share/pixmaps/faces/aetheros.svg
+install -D -m 0644 /usr/share/aetheros/branding/logowithoutbg.png /usr/share/pixmaps/aetheros.png
+install -D -m 0644 /usr/share/aetheros/branding/logowithouttext.png /etc/skel/.face
+install -D -m 0644 /usr/share/aetheros/branding/logowithouttext.png /usr/share/pixmaps/faces/aetheros.png
 if [ -d /usr/share/gnome-background-properties ]; then
     find /usr/share/gnome-background-properties -maxdepth 1 -type f -name '*.xml' ! -name 'aetheros-wallpapers.xml' -delete
 fi
@@ -45,7 +44,7 @@ import os
 import gi
 gi.require_version("GdkPixbuf", "2.0")
 from gi.repository import GdkPixbuf
-src = "/usr/share/aetheros/branding/aetheros-logo.svg"
+src = "/usr/share/aetheros/branding/logowithoutbg.png"
 if os.path.isdir("/etc/calamares/branding/aetheros"):
     for name, size in [("logo.png", 128), ("icon.png", 64), ("welcome.png", 256)]:
         pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(src, size, size, True)
@@ -57,6 +56,9 @@ for size in [48, 64, 128, 256]:
     pb.savev(f"{d}/aetheros.png", "png", [], [])
 pb128 = GdkPixbuf.Pixbuf.new_from_file_at_scale(src, 128, 128, True)
 pb128.savev("/usr/share/pixmaps/install-debian.png", "png", [], [])
+pb128.savev("/usr/share/pixmaps/debian-logo.png", "png", [], [])
+pb256 = GdkPixbuf.Pixbuf.new_from_file_at_scale(src, 256, 256, True)
+pb256.savev("/usr/share/icons/hicolor/256x256/apps/distributor-logo.png", "png", [], [])
 PY
 fi
 
