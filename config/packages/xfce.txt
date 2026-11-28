@@ -1,8 +1,7 @@
 xfce4
-xfce4-terminal
 thunar
 xfce4-settings
 lightdm
 lightdm-gtk-greeter
-elementary-xfce-icon-theme
+pavucontrol
 network-manager-gnome

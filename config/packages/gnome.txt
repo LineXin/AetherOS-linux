@@ -1,6 +1,5 @@
 gnome-core
 gdm3
-gnome-terminal
 nautilus
 gnome-tweaks
 network-manager-gnome

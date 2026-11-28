@@ -1,6 +1,14 @@
 [org/gnome/desktop/interface]
 color-scheme='prefer-dark'
 gtk-theme='Adwaita-dark'
+icon-theme='Papirus-Dark'
+accent-color='orange'
+font-name='Inter 10'
+monospace-font-name='JetBrains Mono 10'
+
+[org/gnome/desktop/applications/terminal]
+exec='kitty'
+exec-arg=''
 
 [org/gnome/desktop/background]
 picture-uri='file:///usr/share/backgrounds/img1.jpg'
@@ -12,4 +20,4 @@ picture-uri='file:///usr/share/backgrounds/img1.jpg'
 
 [org/gnome/shell]
 enabled-extensions=['appindicatorsupport@rgcjonas.gmail.com', 'dash2dock-lite@icedman.github.com', 'blur-my-shell@aunetx']
-favorite-apps=['aetheros-welcome.desktop', 'aetheros-installer.desktop', 'aetherhub.desktop', 'firefox-esr.desktop', 'org.gnome.Nautilus.desktop']
+favorite-apps=['aetheros-welcome.desktop', 'aetheros-installer.desktop', 'aetherhub.desktop', 'kitty.desktop', 'firefox-esr.desktop', 'org.gnome.Nautilus.desktop']

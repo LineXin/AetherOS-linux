@@ -65,7 +65,18 @@ for size in [48, 64, 128, 256]:
 pb128 = GdkPixbuf.Pixbuf.new_from_file_at_scale(src, 128, 128, True)
 pb128.savev("/usr/share/pixmaps/install-debian.png", "png", [], [])
 pb128.savev("/usr/share/pixmaps/debian-logo.png", "png", [], [])
+if os.path.isdir("/usr/share/plymouth/themes/aetheros"):
+    pb192 = GdkPixbuf.Pixbuf.new_from_file_at_scale(src, 192, 192, True)
+    pb192.savev("/usr/share/plymouth/themes/aetheros/logo.png", "png", [], [])
 PY
+fi
+
+if command -v plymouth-set-default-theme >/dev/null 2>&1 && [ -f /usr/share/plymouth/themes/aetheros/aetheros.plymouth ]; then
+    plymouth-set-default-theme -R aetheros || plymouth-set-default-theme aetheros || true
+fi
+
+if [ -x /usr/bin/kitty ]; then
+    update-alternatives --set x-terminal-emulator /usr/bin/kitty || true
 fi
 
 if command -v gtk-update-icon-cache >/dev/null 2>&1; then
