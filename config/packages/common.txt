@@ -25,6 +25,7 @@ openssh-client
 tmux
 htop
 btop
+fastfetch
 kitty
 fonts-jetbrains-mono
 fonts-inter
