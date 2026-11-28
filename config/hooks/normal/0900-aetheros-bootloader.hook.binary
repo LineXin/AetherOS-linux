@@ -22,6 +22,16 @@ for stdmenu in binary/isolinux/stdmenu.cfg binary/syslinux/stdmenu.cfg; do
   fi
 done
 
+if [ -f binary/boot/grub/grub.cfg ]; then
+  vmlinuz_path="$(find binary/live -maxdepth 1 -name 'vmlinuz*' -print -quit 2>/dev/null || true)"
+  if [ -n "$vmlinuz_path" ]; then
+    vmlinuz_rel="/live/$(basename "$vmlinuz_path")"
+    if ! grep -q "search --no-floppy --set=root --file $vmlinuz_rel" binary/boot/grub/grub.cfg; then
+      sed -i "1i search --no-floppy --set=root --file $vmlinuz_rel" binary/boot/grub/grub.cfg
+    fi
+  fi
+fi
+
 if [ -d binary/boot/grub ] && [ -f config/includes.binary/boot/grub/splash.png ]; then
   cp -f config/includes.binary/boot/grub/splash.png binary/boot/grub/splash.png
   if [ -f binary/boot/grub/grub.cfg ] && ! grep -q 'background_image /boot/grub/splash.png' binary/boot/grub/grub.cfg; then
