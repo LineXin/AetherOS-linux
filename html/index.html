@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AetherOS Linux | Pure. Fast. Refined.</title>
+  <meta name="description" content="AetherOS: дистрибутив Linux на базе Debian 13 (Trixie) в тёмной теме, с редакциями GNOME, XFCE и i3 и центром управления AetherHub на GTK4 + Rust." />
+  <link rel="icon" type="image/svg+xml" href="assets/aetherhub.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Syne:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="scroll-progress" id="scrollProgress"></div>
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="grid-overlay"></div>
+    <canvas id="starfield"></canvas>
+  </div>
+
+  <!-- Navigation -->
+  <header class="navbar" id="navbar">
+    <div class="container nav-inner">
+      <a href="#top" class="brand">
+        <img src="assets/logowithouttext.png" alt="AetherOS emblem" class="brand-logo" />
+        <span class="brand-text">AETHER<span>OS</span></span>
+      </a>
+
+      <nav class="nav-links" id="navLinks">
+        <a href="#highlights" data-i18n="nav.highlights">Особенности</a>
+        <a href="#editions" data-i18n="nav.editions">Редакции</a>
+        <a href="#aetherhub" data-i18n="nav.aetherhub">AetherHub</a>
+        <a href="#gallery" data-i18n="nav.gallery">Эстетика</a>
+        <a href="#download" data-i18n="nav.download">Скачать</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button class="lang-toggle" id="langToggle" aria-label="Switch language">
+          <span class="lang-pill active" data-lang="ru">RU</span>
+          <span class="lang-pill" data-lang="en">EN</span>
+        </button>
+        <a href="https://github.com/LineXin/AetherOS-linux" target="_blank" rel="noreferrer" class="btn btn-ghost btn-sm">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.1.78-.25.78-.55 0-.27-.01-1.17-.02-2.12-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.02 1.75 2.68 1.25 3.34.95.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a10.96 10.96 0 0 1 5.76 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.58.24 2.75.12 3.04.74.81 1.18 1.83 1.18 3.09 0 4.41-2.7 5.39-5.27 5.67.41.36.78 1.06.78 2.14 0 1.55-.01 2.79-.01 3.17 0 .31.21.66.79.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
+          <span>GitHub</span>
+        </a>
+        <a href="#download" class="btn btn-primary btn-sm" data-i18n="nav.cta">Скачать ISO</a>
+        <button class="burger" id="burgerBtn" aria-label="Menu">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero Section -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-content reveal">
+          <div class="hero-badge">
+            <span class="pulse-dot"></span>
+            <span data-i18n="hero.badge">Debian 13 (Trixie) | 1.1.0 Beta | Pure. Fast. Refined.</span>
+          </div>
+
+          <h1 class="hero-title">
+            <span data-i18n="hero.title1">Чистый Linux</span><br />
+            <span class="gradient-text" data-i18n="hero.title2">без лишнего шума</span>
+          </h1>
+
+          <p class="hero-subtitle" data-i18n="hero.subtitle">
+            Дистрибутив на базе Debian 13 (Trixie) в тёмной теме, с кастомным GRUB и Plymouth, редакциями GNOME, XFCE и i3 и центром управления AetherHub на Rust + GTK4.
+          </p>
+
+          <div class="hero-cta">
+            <a href="#download" class="btn btn-primary btn-lg">
+              <span data-i18n="hero.downloadBtn">Выбрать редакцию</span>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+            </a>
+            <a href="#aetherhub" class="btn btn-glass btn-lg" data-i18n="hero.hubBtn">Изучить AetherHub</a>
+          </div>
+
+          <div class="hero-stats">
+            <div class="stat-item">
+              <span class="stat-value">13.8.0</span>
+              <span class="stat-label" data-i18n="hero.stat1">База Debian Trixie</span>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat-item">
+              <span class="stat-value">3 DE</span>
+              <span class="stat-label">GNOME / XFCE / i3</span>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat-item">
+              <span class="stat-value">GTK4</span>
+              <span class="stat-label" data-i18n="hero.stat3">AetherHub на Rust</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Interactive Kitty + Fastfetch Terminal -->
+        <div class="hero-visual reveal" data-delay="150">
+          <div class="terminal-window" id="heroTerminal">
+            <div class="terminal-header">
+              <div class="terminal-dots">
+                <span class="dot red"></span>
+                <span class="dot yellow"></span>
+                <span class="dot green"></span>
+              </div>
+              <div class="terminal-title">kitty: fastfetch @ aetheros</div>
+              <div class="terminal-de-switch">
+                <button class="term-de active" data-term-de="gnome">GNOME</button>
+                <button class="term-de" data-term-de="xfce">XFCE</button>
+                <button class="term-de" data-term-de="i3">i3</button>
+              </div>
+            </div>
+            <div class="terminal-body">
+              <div class="term-cmd"><span class="prompt">➜ ~</span> <span class="cmd-text">fastfetch</span></div>
+              <div class="fastfetch-layout">
+                <pre class="ascii-art" aria-hidden="true">       ##    ##            
+    #############          
+    ##    ##    ##  ####   
+    ##  ###  ############# 
+     #### ###     ##    ###
+   ##### ##      ###  ###  
+  ##  ####     ### ###  #  
+ ##  ## #### #### ### ## # 
+  ############  ###   ##   
+    ##      #####     ##   
+     #########  ########   </pre>
+                <div class="ff-specs" id="ffSpecs">
+                  <div><span class="ff-key c-yellow">os</span> <span class="ff-val">AetherOS GNU/Linux 1.1.0-beta</span></div>
+                  <div><span class="ff-key c-green">ker</span> <span class="ff-val">6.12.x-amd64 (Debian Trixie)</span></div>
+                  <div><span class="ff-key c-cyan">pkgs</span> <span class="ff-val" id="ffPkgs">1142 (dpkg)</span></div>
+                  <div><span class="ff-key c-blue">sh</span> <span class="ff-val">bash 5.2</span></div>
+                  <div><span class="ff-key c-red">wm</span> <span class="ff-val" id="ffWm">Mutter (GNOME + Blur My Shell)</span></div>
+                  <div><span class="ff-key c-green">up</span> <span class="ff-val">4 mins</span></div>
+                  <div><span class="ff-key c-magenta">term</span> <span class="ff-val">kitty (Catppuccin Macchiato)</span></div>
+                  <div><span class="ff-key c-yellow">font</span> <span class="ff-val">Inter / JetBrains Mono</span></div>
+                  <div class="ff-palette">
+                    <span style="background:#494D64"></span>
+                    <span style="background:#ED8796"></span>
+                    <span style="background:#A6DA95"></span>
+                    <span style="background:#EED49F"></span>
+                    <span style="background:#8AADF4"></span>
+                    <span style="background:#F5BDE6"></span>
+                    <span style="background:#8BD5CA"></span>
+                    <span style="background:#ff713f"></span>
+                  </div>
+                </div>
+              </div>
+              <div class="term-cmd term-cursor-line"><span class="prompt">➜ ~</span> <span class="cursor-block"></span></div>
+            </div>
+          </div>
+          <img src="assets/logowithoutbg.png" alt="AetherOS Logo" class="floating-emblem" />
+        </div>
+      </div>
+    </section>
+
+    <!-- Highlights Grid -->
+    <section class="section" id="highlights">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-kicker" data-i18n="highlights.kicker">Архитектура и детали</span>
+          <h2 class="section-title" data-i18n="highlights.title">Собрано от загрузчика до рабочего стола</h2>
+          <p class="section-desc" data-i18n="highlights.desc">
+            Конфиги, темы и утилиты вшиты напрямую в live squashfs-образ через live-build.
+          </p>
+        </div>
+
+        <div class="bento-grid">
+          <article class="bento-card reveal">
+            <div class="card-icon">◈</div>
+            <h3 data-i18n="feat1.title">Брендинг системы</h3>
+            <p data-i18n="feat1.desc">Свой os-release, тема GRUB с автоопределением разрешения, Plymouth boot splash, иконки Papirus и оранжевые акценты.</p>
+            <div class="card-meta">GRUB / Plymouth / Ventoy Ready</div>
+          </article>
+
+          <article class="bento-card reveal" data-delay="80">
+            <div class="card-icon">⚡</div>
+            <h3 data-i18n="feat2.title">Драйверы ноутбуков из коробки</h3>
+            <p data-i18n="feat2.desc">Прошивки Intel/Realtek/Atheros/Broadcom Wi-Fi & Bluetooth, звук Intel SOF/SST (alsa-ucm-conf), драйверы Intel/AMD/NVIDIA, TLP и thermald.</p>
+            <div class="card-meta">ASUS X751MA / Honor GDG-X / Intel SOF</div>
+          </article>
+
+          <article class="bento-card reveal" data-delay="160">
+            <div class="card-icon">◐</div>
+            <h3 data-i18n="feat3.title">Двуязычный старт (RU / EN)</h3>
+            <p data-i18n="feat3.desc">Экран приветствия aetheros-welcome на двух языках, шпаргалка горячих клавиш для i3 и графический установщик Calamares в стиле AetherOS.</p>
+            <div class="card-meta">Calamares / GTK4 Welcome / i3 Cheatsheet</div>
+          </article>
+
+          <article class="bento-card reveal" data-delay="240">
+            <div class="card-icon">⚙</div>
+            <h3 data-i18n="feat4.title">Автоматический CI и проверки</h3>
+            <p data-i18n="feat4.desc">Сборка ISO через GitHub Actions, генерация SHA256SUMS, прямые образы до 1900 MiB без лишней разбивки и тестирование в QEMU + noVNC.</p>
+            <div class="card-meta">GitHub Actions / SHA256 / QEMU + noVNC</div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Desktop Editions Interactive Section -->
+    <section class="section" id="editions">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-kicker" data-i18n="editions.kicker">Окружения</span>
+          <h2 class="section-title" data-i18n="editions.title">Выбери окружение</h2>
+          <p class="section-desc" data-i18n="editions.desc">
+            Одно ядро, шрифты Inter и JetBrains Mono, терминал Kitty и общие обои для GNOME, XFCE и i3.
+          </p>
+        </div>
+
+        <div class="edition-tabs reveal" role="tablist">
+          <button class="edition-tab active" data-edition="gnome" role="tab" aria-selected="true">
+            <span class="tab-name">GNOME Edition</span>
+            <span class="tab-sub" data-i18n="editions.gnomeSub">Современный + AetherHub</span>
+          </button>
+          <button class="edition-tab" data-edition="i3" role="tab" aria-selected="false">
+            <span class="tab-name">i3 Edition</span>
+            <span class="tab-sub" data-i18n="editions.i3Sub">Тайлинг для скорости</span>
+          </button>
+        </div>
+
+        <div class="edition-showcase reveal">
+          <div class="edition-preview">
+            <div class="de-frame" id="deFrame">
+              <img src="assets/img1.jpg" alt="Desktop Preview" class="de-wallpaper" id="deWallpaper" />
+              <div class="de-chrome" id="deChrome">
+                <!-- Populated dynamically by JS for GNOME / XFCE / i3 -->
+              </div>
+              <div class="de-badge" id="deIsoName">AetherOS-13.8.0-amd64-GNOME.iso</div>
+            </div>
+          </div>
+
+          <div class="edition-details">
+            <h3 id="edTitle">AetherOS GNOME</h3>
+            <p id="edDesc" class="ed-desc">
+              Современный рабочий стол с тёмной темой по умолчанию, расширениями AppIndicator, Dash2Dock Lite и Blur My Shell. Включает нативный центр управления AetherHub на GTK4 + Rust.
+            </p>
+            <div class="ed-packages-label" data-i18n="editions.packagesLabel">Ключевые компоненты:</div>
+            <div class="ed-packages" id="edPackages">
+              <span>gnome-core</span><span>gdm3</span><span>nautilus</span><span>gnome-tweaks</span><span>aetherhub</span><span>kitty</span><span>papirus-icon-theme</span>
+            </div>
+            <div class="ed-actions">
+              <a href="#download" class="btn btn-primary" id="edDownloadBtn" data-i18n="editions.selectBtn">Перейти к загрузке</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- AetherHub Interactive GTK4 Showcase -->
+    <section class="section" id="aetherhub">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-kicker" data-i18n="hub.kicker">Нативный GTK4 + Rust</span>
+          <h2 class="section-title">AetherHub v0.4.0</h2>
+          <p class="section-desc" data-i18n="hub.desc">
+            Системный центр управления без Electron. Переключай вкладки в макете ниже.
+          </p>
+        </div>
+
+        <div class="hub-window reveal">
+          <aside class="hub-sidebar">
+            <div class="hub-brand">
+              <img src="assets/aetherhub.svg" alt="AetherHub icon" width="28" height="28" />
+              <div>
+                <div class="hub-brand-name">AetherHub</div>
+                <div class="hub-brand-ver">v0.4.0 / GTK4</div>
+              </div>
+            </div>
+            <nav class="hub-nav" id="hubNav">
+              <button class="hub-nav-item active" data-hub-page="overview"><span>⌂</span> <span data-i18n="hub.pOverview">Overview</span></button>
+              <button class="hub-nav-item" data-hub-page="performance"><span>◈</span> <span data-i18n="hub.pPerf">Performance</span></button>
+              <button class="hub-nav-item" data-hub-page="services"><span>⚙</span> <span data-i18n="hub.pServices">Services</span></button>
+              <button class="hub-nav-item" data-hub-page="network"><span>⇄</span> <span data-i18n="hub.pNet">Network</span></button>
+              <button class="hub-nav-item" data-hub-page="appearance"><span>◐</span> <span data-i18n="hub.pAppear">Appearance</span></button>
+              <button class="hub-nav-item" data-hub-page="maintenance"><span>⚒</span> <span data-i18n="hub.pMaint">Maintenance</span></button>
+              <button class="hub-nav-item" data-hub-page="about"><span>ⓘ</span> <span data-i18n="hub.pAbout">About</span></button>
+            </nav>
+          </aside>
+
+          <div class="hub-content" id="hubContent">
+            <!-- Dynamically updated by app.js -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Branding & Wallpaper Gallery -->
+    <section class="section" id="gallery">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-kicker" data-i18n="gallery.kicker">Ассеты дистрибутива</span>
+          <h2 class="section-title" data-i18n="gallery.title">Обои, логотип и экран загрузки</h2>
+          <p class="section-desc" data-i18n="gallery.desc">
+            Реальные файлы из образа системы (/usr/share/aetheros/branding). Нажми на любую карточку для полноэкранного просмотра.
+          </p>
+        </div>
+
+        <div class="gallery-grid">
+          <figure class="gallery-card reveal" data-src="assets/img1.jpg" data-title="Wallpaper 01: Horizon Peak">
+            <img src="assets/img1.jpg" alt="AetherOS Wallpaper 1" loading="lazy" />
+            <figcaption><span>img1.jpg</span><small>~/wallpapers</small></figcaption>
+          </figure>
+          <figure class="gallery-card reveal" data-delay="60" data-src="assets/img2.png" data-title="Wallpaper 02: i3 Default Palette">
+            <img src="assets/img2.png" alt="AetherOS Wallpaper 2" loading="lazy" />
+            <figcaption><span>img2.png</span><small>i3 default palette</small></figcaption>
+          </figure>
+          <figure class="gallery-card reveal" data-delay="120" data-src="assets/img3.jpg" data-title="Wallpaper 03: Deep Obsidian">
+            <img src="assets/img3.jpg" alt="AetherOS Wallpaper 3" loading="lazy" />
+            <figcaption><span>img3.jpg</span><small>~/wallpapers</small></figcaption>
+          </figure>
+          <figure class="gallery-card reveal" data-delay="180" data-src="assets/img4.jpg" data-title="Wallpaper 04: Dusk Ridge">
+            <img src="assets/img4.jpg" alt="AetherOS Wallpaper 4" loading="lazy" />
+            <figcaption><span>img4.jpg</span><small>~/wallpapers</small></figcaption>
+          </figure>
+          <figure class="gallery-card gallery-wide gallery-plymouth reveal" data-delay="220" data-src="assets/logowithoutbg.png" data-title="Plymouth Boot Splash: aetheros.script (logowithoutbg.png)">
+            <img src="assets/logowithoutbg.png" alt="AetherOS Plymouth Boot Splash" loading="lazy" />
+            <figcaption><span>plymouth/aetheros</span><small>Plymouth Boot Splash</small></figcaption>
+          </figure>
+          <figure class="gallery-card gallery-logo reveal" data-delay="260" data-src="assets/logowithoutbg.png" data-title="AetherOS Official Emblem & Wordmark">
+            <img src="assets/logowithoutbg.png" alt="AetherOS Full Logo" loading="lazy" />
+            <figcaption><span>logowithoutbg.png</span><small>Brand Identity</small></figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- Download & Build Section -->
+    <section class="section" id="download">
+      <div class="container">
+        <div class="download-box reveal">
+          <div class="download-info">
+            <span class="section-kicker" data-i18n="dl.kicker">Релиз 1.1.0-beta</span>
+            <h2 class="section-title" data-i18n="dl.title">Скачать или собрать локально</h2>
+            <p class="section-desc" data-i18n="dl.desc">
+              Образы до 1900 MiB публикуются единым файлом .iso. Проверяй контрольную сумму SHA256SUMS перед записью на флешку через Ventoy, Rufus или Balena Etcher.
+            </p>
+
+            <div class="dl-edition-pills">
+              <button class="dl-pill active" data-dl-ed="GNOME">GNOME</button>
+              <button class="dl-pill" data-dl-ed="XFCE">XFCE</button>
+              <button class="dl-pill" data-dl-ed="i3">i3</button>
+            </div>
+
+            <div class="dl-actions">
+              <a href="https://github.com/LineXin/AetherOS-linux/releases" target="_blank" rel="noreferrer" class="btn btn-primary btn-lg">
+                <span data-i18n="dl.githubBtn">Открыть Releases на GitHub</span>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              </a>
+            </div>
+          </div>
+
+          <div class="download-commands">
+            <div class="cmd-card">
+              <div class="cmd-card-head">
+                <span data-i18n="dl.isoFile">Целевой образ:</span>
+                <code id="dlFilename">AetherOS-13.8.0-amd64-GNOME.iso</code>
+              </div>
+            </div>
+
+            <div class="cmd-card">
+              <div class="cmd-card-head">
+                <span data-i18n="dl.verifyLabel">1. Проверка SHA256</span>
+                <button class="copy-btn" data-copy-target="cmdVerify" data-i18n="dl.copy">Копировать</button>
+              </div>
+              <pre><code id="cmdVerify">sha256sum --ignore-missing -c SHA256SUMS</code></pre>
+            </div>
+
+            <div class="cmd-card">
+              <div class="cmd-card-head">
+                <span data-i18n="dl.buildLabel">2. Сборка ISO из исходников (Debian/WSL)</span>
+                <button class="copy-btn" data-copy-target="cmdBuild" data-i18n="dl.copy">Копировать</button>
+              </div>
+              <pre><code id="cmdBuild">bash scripts/build.sh gnome</code></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Creators Section -->
+    <section class="section creators-section">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="section-kicker" data-i18n="creators.kicker">Команда</span>
+          <h2 class="section-title" data-i18n="creators.title">Создатели AetherOS</h2>
+        </div>
+
+        <div class="creators-grid">
+          <a href="https://github.com/LineXin" target="_blank" rel="noreferrer" class="creator-card reveal">
+            <img src="https://github.com/LineXin.png?size=120" alt="LineXin" class="creator-avatar" />
+            <div>
+              <h3>LineXin</h3>
+              <p>Creator &amp; Maintainer</p>
+            </div>
+          </a>
+          <a href="https://github.com/kilib1k" target="_blank" rel="noreferrer" class="creator-card reveal" data-delay="100">
+            <img src="https://github.com/kilib1k.png?size=120" alt="kilib1k" class="creator-avatar" />
+            <div>
+              <h3>kilib1k</h3>
+              <p>Developer, i3 Config</p>
+            </div>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="footer-left">
+        <img src="assets/logowithouttext.png" alt="AetherOS" width="24" height="24" />
+        <span>AetherOS GNU/Linux | Pure. Fast. Refined.</span>
+      </div>
+      <p class="footer-note" data-i18n="footer.note">
+        AetherOS является независимым проектом и не аффилирован с Debian.
+      </p>
+    </div>
+  </footer>
+
+  <!-- Lightbox Modal -->
+  <div class="lightbox" id="lightbox" aria-hidden="true">
+    <button class="lightbox-close" id="lightboxClose" aria-label="Close">×</button>
+    <div class="lightbox-inner">
+      <img src="" alt="" id="lightboxImg" />
+      <div class="lightbox-caption" id="lightboxCaption"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
