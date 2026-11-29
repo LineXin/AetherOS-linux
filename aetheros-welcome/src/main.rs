@@ -141,7 +141,7 @@ fn build_ui(app: &Application) {
     root.set_margin_end(28);
 
     // Top bar: badge + language switch
-    let top = GtkBox::new(Orientation::HORIZONTAL, 8);
+    let top = GtkBox::new(Orientation::Horizontal, 8);
     let badge_lbl = Label::new(None);
     badge_lbl.add_css_class("badge");
     top.append(&badge_lbl);
@@ -155,12 +155,12 @@ fn build_ui(app: &Application) {
     root.append(&top);
 
     // Header
-    let header = GtkBox::new(Orientation::HORIZONTAL, 14);
+    let header = GtkBox::new(Orientation::Horizontal, 14);
     let logo = Image::from_icon_name("aetheros");
     logo.set_pixel_size(56);
     header.append(&logo);
 
-    let h_text = GtkBox::new(Orientation::VERTICAL, 4);
+    let h_text = GtkBox::new(Orientation::Vertical, 4);
     let title_lbl = Label::new(None);
     title_lbl.set_xalign(0.0);
     title_lbl.add_css_class("title");
@@ -174,10 +174,10 @@ fn build_ui(app: &Application) {
 
     // Install card (only in Live session)
     let install_widgets = if live {
-        let install_card = GtkBox::new(Orientation::HORIZONTAL, 12);
+        let install_card = GtkBox::new(Orientation::Horizontal, 12);
         install_card.add_css_class("card");
 
-        let ic_text = GtkBox::new(Orientation::VERTICAL, 4);
+        let ic_text = GtkBox::new(Orientation::Vertical, 4);
         ic_text.set_hexpand(true);
         let inst_title = Label::new(None);
         inst_title.set_xalign(0.0);
@@ -204,10 +204,10 @@ fn build_ui(app: &Application) {
 
     // AetherHub card (if installed)
     let hub_widgets = if Path::new(AETHERHUB_BIN).exists() {
-        let hub_card = GtkBox::new(Orientation::HORIZONTAL, 12);
+        let hub_card = GtkBox::new(Orientation::Horizontal, 12);
         hub_card.add_css_class("card");
 
-        let hb_text = GtkBox::new(Orientation::VERTICAL, 4);
+        let hb_text = GtkBox::new(Orientation::Vertical, 4);
         hb_text.set_hexpand(true);
         let hub_title = Label::new(None);
         hub_title.set_xalign(0.0);
@@ -234,7 +234,7 @@ fn build_ui(app: &Application) {
     };
 
     // Footer
-    let footer = GtkBox::new(Orientation::HORIZONTAL, 0);
+    let footer = GtkBox::new(Orientation::Horizontal, 0);
     let f_spacer = GtkBox::new(Orientation::Horizontal, 0);
     f_spacer.set_hexpand(true);
     footer.append(&f_spacer);
