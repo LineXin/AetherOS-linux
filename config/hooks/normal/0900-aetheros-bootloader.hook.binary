@@ -22,20 +22,27 @@ for stdmenu in binary/isolinux/stdmenu.cfg binary/syslinux/stdmenu.cfg; do
   fi
 done
 
-if [ -f binary/boot/grub/grub.cfg ]; then
-  vmlinuz_path="$(find binary/live -maxdepth 1 -name 'vmlinuz*' -print -quit 2>/dev/null || true)"
-  if [ -n "$vmlinuz_path" ]; then
-    vmlinuz_rel="/live/$(basename "$vmlinuz_path")"
-    if ! grep -q "search --no-floppy --set=root --file $vmlinuz_rel" binary/boot/grub/grub.cfg; then
-      sed -i "1i search --no-floppy --set=root --file $vmlinuz_rel" binary/boot/grub/grub.cfg
-    fi
+if [ -d binary/boot/grub ]; then
+  if [ -f config/includes.binary/boot/grub/splash.png ]; then
+    cp -f config/includes.binary/boot/grub/splash.png binary/boot/grub/splash.png
+  fi
+  if [ -d config/includes.binary/boot/grub/themes/aetheros ]; then
+    mkdir -p binary/boot/grub/themes
+    cp -rf config/includes.binary/boot/grub/themes/aetheros binary/boot/grub/themes/
   fi
 fi
 
-if [ -d binary/boot/grub ] && [ -f config/includes.binary/boot/grub/splash.png ]; then
-  cp -f config/includes.binary/boot/grub/splash.png binary/boot/grub/splash.png
-  if [ -f binary/boot/grub/grub.cfg ] && ! grep -q 'background_image /boot/grub/splash.png' binary/boot/grub/grub.cfg; then
-    sed -i '1i insmod png\nbackground_image /boot/grub/splash.png\nset color_normal=light-gray/black\nset color_highlight=white/brown' binary/boot/grub/grub.cfg
+if [ -f binary/boot/grub/grub.cfg ]; then
+  vmlinuz_path="$(find binary/live -maxdepth 1 -name 'vmlinuz*' -print -quit 2>/dev/null || true)"
+  vmlinuz_search=""
+  if [ -n "$vmlinuz_path" ]; then
+    vmlinuz_rel="/live/$(basename "$vmlinuz_path")"
+    if ! grep -q "search --no-floppy --set=root --file $vmlinuz_rel" binary/boot/grub/grub.cfg; then
+      vmlinuz_search="search --no-floppy --set=root --file $vmlinuz_rel\n"
+    fi
+  fi
+  if ! grep -q 'set gfxmode=auto' binary/boot/grub/grub.cfg; then
+    sed -i "1i ${vmlinuz_search}insmod all_video\ninsmod png\ninsmod gfxterm\nset gfxmode=auto\nset gfxpayload=keep\nterminal_output gfxterm\nset theme=/boot/grub/themes/aetheros/theme.txt\nbackground_image /boot/grub/splash.png\nset color_normal=light-gray/black\nset color_highlight=white/brown\nset menu_color_normal=light-gray/black\nset menu_color_highlight=white/brown" binary/boot/grub/grub.cfg
   fi
 fi
 

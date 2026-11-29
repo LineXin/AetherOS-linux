@@ -1,0 +1,57 @@
+# AetherOS GRUB2 Theme
+title-text: ""
+desktop-image: "background.png"
+desktop-color: "#111113"
+terminal-font: "Unifont Regular 16"
+terminal-left: "0"
+terminal-top: "0"
+terminal-width: "100%"
+terminal-height: "100%"
+terminal-border: "0"
+
++ label {
+  top = 14%
+  left = 0%
+  width = 100%
+  align = "center"
+  text = "AetherOS"
+  color = "#e06236"
+  font = "Unifont Bold 24"
+}
+
++ boot_menu {
+  left = 20%
+  top = 26%
+  width = 60%
+  height = 50%
+  item_color = "#c8c0b8"
+  selected_item_color = "#ffffff"
+  icon_width = 0
+  icon_height = 0
+  item_height = 36
+  item_padding = 12
+  item_spacing = 8
+  scrollbar = false
+}
+
++ label {
+  top = 84%
+  left = 0%
+  width = 100%
+  align = "center"
+  text = "Use ↑ / ↓ to select, Enter to boot, E to edit, C for console"
+  color = "#8b837c"
+  font = "Unifont Regular 14"
+}
+
++ progress_bar {
+  id = "__timeout__"
+  left = 25%
+  top = 90%
+  width = 50%
+  height = 10
+  show_text = false
+  fg_color = "#e06236"
+  bg_color = "#1c1d22"
+  border_color = "#3a383c"
+}
