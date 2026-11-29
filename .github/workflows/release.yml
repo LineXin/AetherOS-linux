@@ -57,18 +57,18 @@ jobs:
               debian:trixie \
               bash -c "apt-get update && apt-get install -y curl python3 live-build debootstrap squashfs-tools xorriso isolinux syslinux-common grub-pc-bin grub-efi-amd64-bin rustc cargo libgtk-4-dev pkg-config && bash scripts/build.sh \"\$AETHEROS_DE\""
             sudo chown -R "$(id -u):$(id -g)" output
-            cp -f output/*.part-* release-assets/
+            cp -f output/*.iso* release-assets/
             cat output/SHA256SUMS >> release-assets/SHA256SUMS
           done
 
       - name: Verify release payload
         run: |
           test -s release-assets/SHA256SUMS
-          test -n "$(find release-assets -maxdepth 1 -name 'AetherOS-13.8.0-amd64-*.iso.part-*' -print -quit)"
-          while IFS= read -r part; do
-            size=$(stat -c '%s' "$part")
+          test -n "$(find release-assets -maxdepth 1 -name 'AetherOS-13.8.0-amd64-*.iso*' -print -quit)"
+          while IFS= read -r asset; do
+            size=$(stat -c '%s' "$asset")
             test "$size" -lt 2000000000
-          done < <(find release-assets -maxdepth 1 -name '*.part-*' -type f)
+          done < <(find release-assets -maxdepth 1 -name 'AetherOS-13.8.0-amd64-*.iso*' -type f)
 
       - name: Prepare release notes
         run: |
@@ -89,7 +89,7 @@ jobs:
           name: ${{ inputs.release_title }}
           body_path: release-assets/RELEASE_NOTES.md
           files: |
-            release-assets/*.part-*
+            release-assets/*.iso*
             release-assets/SHA256SUMS
           draft: false
           prerelease: false

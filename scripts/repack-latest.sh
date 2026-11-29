@@ -39,7 +39,12 @@ req.add_header("Accept", "application/vnd.github+json")
 releases = json.loads(urllib.request.urlopen(req, timeout=20).read().decode())
 prefix = iso_name + ".part-"
 for rel in releases:
-    parts = [a for a in rel.get("assets", []) if a["name"].startswith(prefix)]
+    assets = rel.get("assets", [])
+    single = [a for a in assets if a["name"] == iso_name]
+    if single:
+        print(single[0]["browser_download_url"])
+        sys.exit(0)
+    parts = [a for a in assets if a["name"].startswith(prefix)]
     if parts:
         parts.sort(key=lambda a: a["name"])
         for a in parts:
@@ -143,8 +148,13 @@ rm -f "$WORK/filesystem.squashfs.new" "$WORK/source.iso"
 test -s "$OUTPUT_ISO"
 
 (cd "$OUT" && sha256sum "$ISO_NAME" >> SHA256SUMS)
-echo "Splitting $ISO_NAME into GitHub Release-compatible chunks..."
-split --bytes=1900M --numeric-suffixes=1 --suffix-length=2 "$OUTPUT_ISO" "$OUT/$ISO_NAME.part-"
-rm -f "$OUTPUT_ISO"
+ISO_SIZE=$(stat -c '%s' "$OUTPUT_ISO")
+if [ "$ISO_SIZE" -ge 1992294400 ]; then
+  echo "Splitting $ISO_NAME into GitHub Release-compatible chunks..."
+  split --bytes=1900M --numeric-suffixes=1 --suffix-length=2 "$OUTPUT_ISO" "$OUT/$ISO_NAME.part-"
+  rm -f "$OUTPUT_ISO"
+else
+  echo "$ISO_NAME is under 1900 MiB (${ISO_SIZE} bytes); keeping single .iso file."
+fi
 
 echo "Fast repack complete for $ISO_NAME."

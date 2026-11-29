@@ -95,8 +95,13 @@ fi
 mv "$BUILT_ISO" "$OUTPUT_ISO"
 (cd "$OUT" && sha256sum "$OUTPUT_NAME" >> SHA256SUMS)
 
-echo "Splitting $OUTPUT_NAME into GitHub Release-compatible chunks..."
-split --bytes=1900M --numeric-suffixes=1 --suffix-length=2 "$OUTPUT_ISO" "$OUT/$OUTPUT_NAME.part-"
-rm -f "$OUTPUT_ISO"
+ISO_SIZE=$(stat -c '%s' "$OUTPUT_ISO")
+if [ "$ISO_SIZE" -ge 1992294400 ]; then
+  echo "Splitting $OUTPUT_NAME into GitHub Release-compatible chunks..."
+  split --bytes=1900M --numeric-suffixes=1 --suffix-length=2 "$OUTPUT_ISO" "$OUT/$OUTPUT_NAME.part-"
+  rm -f "$OUTPUT_ISO"
+else
+  echo "$OUTPUT_NAME is under 1900 MiB (${ISO_SIZE} bytes); keeping single .iso file."
+fi
 
 echo "AetherOS ${DE_UPPER} Live ISO is ready."
