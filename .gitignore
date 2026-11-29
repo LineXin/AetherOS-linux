@@ -4,4 +4,5 @@ output/
 *.tmp
 __pycache__/
 aetherhub/target/
+aetheros-welcome/target/
 build-lb/

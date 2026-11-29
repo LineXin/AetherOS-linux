@@ -16,6 +16,10 @@ if command -v dconf >/dev/null 2>&1; then
     dconf update || true
 fi
 
+if command -v systemctl >/dev/null 2>&1 && [ -f /etc/systemd/system/aetheros-tune.service ]; then
+    systemctl enable aetheros-tune.service || true
+fi
+
 # Install Nerd Fonts SymbolsOnly for AetherHub & terminal icons
 if command -v curl >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; then
     mkdir -p /usr/local/share/fonts/nerd-fonts

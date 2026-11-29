@@ -1,0 +1,8 @@
+[package]
+name = "aetheros-welcome"
+version = "0.2.0"
+edition = "2021"
+description = "Native GTK4 + Rust welcome screen for AetherOS"
+
+[dependencies]
+gtk4 = { version = "0.9", features = ["v4_10"] }

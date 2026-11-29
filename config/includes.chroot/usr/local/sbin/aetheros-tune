@@ -1,24 +1,64 @@
 #!/bin/sh
 set -eu
 # Privileged allow-listed helper for AetherHub.
+CONF_DIR="/etc/aetheros"
+CONF_FILE="$CONF_DIR/tune.conf"
+
+save_conf() {
+  key="$1"
+  val="$2"
+  mkdir -p "$CONF_DIR"
+  tmp="$CONF_FILE.tmp.$$"
+  if [ -f "$CONF_FILE" ]; then
+    grep -v "^${key}=" "$CONF_FILE" > "$tmp" || true
+  else
+    : > "$tmp"
+  fi
+  printf '%s=%s\n' "$key" "$val" >> "$tmp"
+  chmod 0644 "$tmp"
+  mv "$tmp" "$CONF_FILE"
+}
+
+apply_governor() {
+  value="$1"
+  case "$value" in performance|powersave|schedutil|ondemand|conservative) ;; *) echo "Unsupported governor" >&2; return 2;; esac
+  found=0
+  for file in /sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_governor; do
+    [ -w "$file" ] || continue
+    available=" $(cat "${file%scaling_governor}scaling_available_governors" 2>/dev/null || true) "
+    case "$available" in *" $value "*) printf '%s\n' "$value" > "$file" && found=1;; esac
+  done
+  [ "$found" -eq 1 ] || { echo "Governor not supported by this CPU driver" >&2; return 1; }
+}
+
+apply_swappiness() {
+  value="$1"
+  case "$value" in ''|*[!0-9]*) return 2;; esac
+  [ "$value" -le 100 ] || return 2
+  sysctl -w "vm.swappiness=$value"
+}
+
 case "${1:-}" in
   governor)
     [ "$#" -eq 2 ] || exit 2
-    value="$2"
-    case "$value" in performance|powersave|schedutil|ondemand|conservative) ;; *) echo "Unsupported governor" >&2; exit 2;; esac
-    found=0
-    for file in /sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_governor; do
-      [ -w "$file" ] || continue
-      available=" $(cat "${file%scaling_governor}scaling_available_governors" 2>/dev/null || true) "
-      case "$available" in *" $value "*) printf '%s\n' "$value" > "$file"; found=1;; esac
-    done
-    [ "$found" -eq 1 ] || { echo "Governor not supported by this CPU driver" >&2; exit 1; }
+    apply_governor "$2"
+    save_conf governor "$2"
     ;;
   swappiness)
     [ "$#" -eq 2 ] || exit 2
-    case "$2" in ''|*[!0-9]*) exit 2;; esac
-    [ "$2" -le 100 ] || exit 2
-    sysctl -w "vm.swappiness=$2"
+    apply_swappiness "$2"
+    save_conf swappiness "$2"
+    ;;
+  apply)
+    [ "$#" -eq 1 ] || exit 2
+    [ -f "$CONF_FILE" ] || exit 0
+    while IFS='=' read -r k v; do
+      case "$k" in
+        ''|\#*) continue ;;
+        governor) apply_governor "$v" || echo "Warning: could not restore governor '$v'" >&2 ;;
+        swappiness) apply_swappiness "$v" || echo "Warning: could not restore swappiness '$v'" >&2 ;;
+      esac
+    done < "$CONF_FILE"
     ;;
   zram)
     [ "$#" -eq 2 ] || exit 2
@@ -47,7 +87,7 @@ case "${1:-}" in
     echo "APT package cache cleaned."
     ;;
   *)
-    echo "Usage: aetheros-tune governor|swappiness|zram|service|drop-caches|fstrim|apt-clean ..." >&2
+    echo "Usage: aetheros-tune governor|swappiness|apply|zram|service|drop-caches|fstrim|apt-clean ..." >&2
     exit 2
     ;;
 esac

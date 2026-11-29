@@ -59,11 +59,18 @@ if [ -z "$ASSET_URLS" ]; then
   exec bash "$ROOT/scripts/build.sh" "$DE"
 fi
 
-if [ "$DE" = "gnome" ] && command -v cargo >/dev/null 2>&1 && [ -f "$ROOT/aetherhub/Cargo.toml" ]; then
+if command -v cargo >/dev/null 2>&1 && [ -f "$ROOT/aetherhub/Cargo.toml" ]; then
   echo "Building AetherHub (Rust + GTK4)..."
   cargo build --release --manifest-path "$ROOT/aetherhub/Cargo.toml"
   install -D -m 0755 "$ROOT/aetherhub/target/release/aetherhub" \
     "$ROOT/config/includes.chroot/usr/local/bin/aetherhub"
+fi
+
+if command -v cargo >/dev/null 2>&1 && [ -f "$ROOT/aetheros-welcome/Cargo.toml" ]; then
+  echo "Building AetherOS Welcome (Rust + GTK4)..."
+  cargo build --release --manifest-path "$ROOT/aetheros-welcome/Cargo.toml"
+  install -D -m 0755 "$ROOT/aetheros-welcome/target/release/aetheros-welcome" \
+    "$ROOT/config/includes.chroot/usr/local/bin/aetheros-welcome"
 fi
 
 mkdir -p "$OUT" "$WORK"
@@ -90,10 +97,6 @@ rm -f "$WORK/filesystem.squashfs"
 
 echo "Overlaying config/includes.chroot/..."
 $SUDO cp -r --preserve=mode,timestamps "$ROOT/config/includes.chroot/." "$WORK/squashfs-root/"
-if [ "$DE" != "gnome" ]; then
-  $SUDO rm -f "$WORK/squashfs-root/usr/local/bin/aetherhub" \
-              "$WORK/squashfs-root/usr/share/applications/aetherhub.desktop"
-fi
 if [ "$DE" != "i3" ]; then
   $SUDO rm -rf "$WORK/squashfs-root/etc/skel/wallpapers" \
                "$WORK/squashfs-root/etc/skel/.config/i3" \

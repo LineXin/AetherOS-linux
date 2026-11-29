@@ -377,7 +377,7 @@ fn build_ui(app: &Application) {
     let perf = add_page(&stack, "Performance", "◈", "Performance & Memory");
     perf.append(&info_card(
         "CPU frequency scaling",
-        "Choose a governor supported by your CPU driver. Applies immediately.",
+        "Choose a governor supported by your CPU driver. Applies immediately and persists across reboots.",
     ));
 
     let gov_row = GtkBox::new(Orientation::Horizontal, 10);

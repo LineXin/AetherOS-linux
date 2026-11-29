@@ -27,7 +27,6 @@ for asset in img1.jpg img2.png img3.jpg img4.jpg; do
     install -D -m 0644 "/usr/share/aetheros/branding/$asset" "/usr/share/backgrounds/$asset"
     install -D -m 0644 "/usr/share/aetheros/branding/$asset" "/usr/share/pixmaps/$asset"
 done
-install -D -m 0644 /usr/share/aetheros/branding/logowithoutbg.png /usr/share/pixmaps/aetheros.png
 install -D -m 0644 /usr/share/aetheros/branding/logowithouttext.png /etc/skel/.face
 install -D -m 0644 /usr/share/aetheros/branding/logowithouttext.png /usr/share/pixmaps/faces/aetheros.png
 if [ -d /usr/share/gnome-background-properties ]; then
@@ -63,8 +62,11 @@ for size in [48, 64, 128, 256]:
     pb.savev(f"{em}/emblem-debian.png", "png", [], [])
     pb.savev(f"{em}/emblem-debian-symbolic.png", "png", [], [])
 pb128 = GdkPixbuf.Pixbuf.new_from_file_at_scale(src, 128, 128, True)
+pb128.savev("/usr/share/pixmaps/aetheros.png", "png", [], [])
 pb128.savev("/usr/share/pixmaps/install-debian.png", "png", [], [])
 pb128.savev("/usr/share/pixmaps/debian-logo.png", "png", [], [])
+pb48 = GdkPixbuf.Pixbuf.new_from_file_at_scale(src, 48, 48, True)
+pb48.savev("/usr/share/pixmaps/aetheros-gdm-logo.png", "png", [], [])
 if os.path.isdir("/usr/share/plymouth/themes/aetheros"):
     pb192 = GdkPixbuf.Pixbuf.new_from_file_at_scale(src, 192, 192, True)
     pb192.savev("/usr/share/plymouth/themes/aetheros/logo.png", "png", [], [])
@@ -104,6 +106,31 @@ if [ -f /etc/calamares/settings.conf ]; then
     if ! grep -q '^  - packagechooser$' /etc/calamares/settings.conf; then
         sed -i 's/^  - summary$/  - packagechooser\n  - summary/' /etc/calamares/settings.conf
     fi
+    if command -v python3 >/dev/null 2>&1; then
+        python3 - <<'PY'
+p = "/etc/calamares/settings.conf"
+text = open(p, "r", encoding="utf-8").read()
+if "aetheros_cleanup" not in text:
+    if "\ninstances:" in text or text.startswith("instances:"):
+        text = text.replace(
+            "instances:\n",
+            "instances:\n- id: aetheros_cleanup\n  module: shellprocess\n  config: shellprocess_aetheros_cleanup.conf\n",
+            1,
+        )
+    else:
+        text += (
+            "\ninstances:\n"
+            "- id: aetheros_cleanup\n"
+            "  module: shellprocess\n"
+            "  config: shellprocess_aetheros_cleanup.conf\n"
+        )
+    if "  - umount\n" in text:
+        text = text.replace("  - umount\n", "  - shellprocess@aetheros_cleanup\n  - umount\n", 1)
+    elif "  - finished\n" in text:
+        text = text.replace("  - finished\n", "  - shellprocess@aetheros_cleanup\n  - finished\n", 1)
+    open(p, "w", encoding="utf-8").write(text)
+PY
+    fi
 else
     echo "ERROR: /etc/calamares/settings.conf is missing!" >&2
     exit 1
@@ -118,7 +145,7 @@ if [ -d /etc/calamares/modules ]; then
         echo ""
         echo "operations:"
         echo "  - remove:"
-        for pkg in live-boot live-boot-doc live-config live-config-doc live-config-systemd live-tools live-task-localisation live-task-recommended calamares-settings-debian; do
+        for pkg in live-boot live-boot-doc live-config live-config-doc live-config-systemd live-tools live-task-localisation live-task-recommended calamares calamares-settings-debian gparted testdisk debootstrap arch-install-scripts; do
             if dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q "install ok installed"; then
                 echo "      - '$pkg'"
             fi
