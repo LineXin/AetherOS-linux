@@ -34,8 +34,16 @@ plymouth
 plymouth-themes
 pipewire-audio
 wireplumber
+libspa-0.2-bluetooth
+alsa-ucm-conf
+bluez
 blueman
+wpasupplicant
+wireless-regdb
 firmware-linux
+firmware-iwlwifi
+firmware-sof-signed
+firmware-intel-sound
 firmware-realtek
 firmware-atheros
 firmware-brcm80211
@@ -44,6 +52,7 @@ intel-microcode
 amd64-microcode
 libgl1-mesa-dri
 i965-va-driver
+intel-media-va-driver
 xserver-xorg-input-libinput
 alsa-utils
 rfkill
