@@ -9,21 +9,11 @@ terminal-width: "100%"
 terminal-height: "100%"
 terminal-border: "0"
 
-+ label {
-  top = 14%
-  left = 0%
-  width = 100%
-  align = "center"
-  text = "AetherOS"
-  color = "#e06236"
-  font = "Unifont Bold 24"
-}
-
 + boot_menu {
-  left = 20%
-  top = 26%
-  width = 60%
-  height = 50%
+  left = 18%
+  top = 34%
+  width = 64%
+  height = 40%
   item_color = "#c8c0b8"
   selected_item_color = "#ffffff"
   icon_width = 0
