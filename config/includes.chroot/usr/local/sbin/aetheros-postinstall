@@ -1,0 +1,94 @@
+#!/bin/sh
+set -eu
+
+# Keep AetherOS identity files locally diverted from package-owned replacements.
+for path in /usr/lib/os-release /etc/issue /etc/issue.net /etc/lsb-release; do
+    if [ -e "$path" ] || [ -L "$path" ]; then
+        dpkg-divert --local --quiet --add "$path" || true
+    fi
+done
+if [ -f /etc/aetheros/os-release ]; then
+    install -D -m 0644 /etc/aetheros/os-release /usr/lib/os-release
+    ln -sfn ../usr/lib/os-release /etc/os-release
+fi
+
+if [ -f /etc/default/grub ]; then
+    if grep -q '^GRUB_DISTRIBUTOR=' /etc/default/grub; then
+        sed -i 's/^GRUB_DISTRIBUTOR=.*/GRUB_DISTRIBUTOR="AetherOS"/' /etc/default/grub
+    else
+        printf '\nGRUB_DISTRIBUTOR="AetherOS"\n' >> /etc/default/grub
+    fi
+fi
+
+# Ensure no LiveCD/installer artifacts remain on installed system
+rm -f /usr/share/applications/aetheros-installer.desktop \
+      /usr/share/applications/install-debian.desktop \
+      /usr/share/applications/calamares-install-debian.desktop \
+      /usr/share/pixmaps/aetheros-gdm-logo.png \
+      /usr/share/pixmaps/install-debian.png \
+      /home/*/Desktop/aetheros-installer.desktop \
+      /home/*/Desktop/install-debian.desktop
+rm -rf /etc/calamares
+
+if [ -f /etc/dconf/db/local.d/00-aetheros-defaults ]; then
+    sed -i "s/'aetheros-installer.desktop', *//g; s/, *'aetheros-installer.desktop'//g" \
+        /etc/dconf/db/local.d/00-aetheros-defaults
+fi
+
+# Remove i3-only assets if i3 was not selected
+if ! command -v i3 >/dev/null 2>&1; then
+    rm -rf /etc/skel/.config/i3 \
+           /etc/skel/wallpapers \
+           /home/*/.config/i3 \
+           /home/*/wallpapers \
+           /usr/local/bin/aetheros-i3-cheatsheet
+fi
+
+# Install GNOME Shell extensions only if GNOME was selected
+if command -v gnome-shell >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; then
+    GS_VER="$(gnome-shell --version | awk '{print $3}' | cut -d. -f1)"
+    for ext_id in 615 4994 3193; do
+        python3 - "$ext_id" "$GS_VER" <<'PY' || true
+import json, sys, urllib.request, zipfile, io, os
+ext_id, gs_ver = sys.argv[1], sys.argv[2]
+info_url = f"https://extensions.gnome.org/extension-info/?pk={ext_id}&shell_version={gs_ver}"
+data = json.loads(urllib.request.urlopen(info_url, timeout=20).read().decode())
+uuid = data["uuid"]
+dest = f"/usr/share/gnome-shell/extensions/{uuid}"
+if os.path.isdir(dest):
+    sys.exit(0)
+dl_url = "https://extensions.gnome.org" + data["download_url"]
+raw = urllib.request.urlopen(dl_url, timeout=30).read()
+os.makedirs(dest, exist_ok=True)
+with zipfile.ZipFile(io.BytesIO(raw)) as zf:
+    zf.extractall(dest)
+schemas_dir = os.path.join(dest, "schemas")
+if os.path.isdir(schemas_dir):
+    os.system(f"glib-compile-schemas '{schemas_dir}'")
+PY
+    done
+fi
+
+if command -v plymouth-set-default-theme >/dev/null 2>&1 && [ -f /usr/share/plymouth/themes/aetheros/aetheros.plymouth ]; then
+    plymouth-set-default-theme -R aetheros || plymouth-set-default-theme aetheros || true
+fi
+
+if [ -x /usr/bin/kitty ]; then
+    update-alternatives --set x-terminal-emulator /usr/bin/kitty || true
+fi
+
+command -v dconf >/dev/null 2>&1 && dconf update || true
+command -v fc-cache >/dev/null 2>&1 && fc-cache -f || true
+if command -v glib-compile-schemas >/dev/null 2>&1 && [ -d /usr/share/glib-2.0/schemas ]; then
+    glib-compile-schemas /usr/share/glib-2.0/schemas || true
+fi
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -f /usr/share/icons/hicolor || true
+fi
+
+if [ -f /etc/sudoers.d/aetherhub ]; then
+    chown root:root /etc/sudoers.d/aetherhub
+    chmod 0440 /etc/sudoers.d/aetherhub
+fi
+
+rm -f /usr/local/sbin/aetheros-netinstall /usr/local/sbin/aetheros-postinstall

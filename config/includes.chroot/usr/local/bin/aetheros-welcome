@@ -66,7 +66,7 @@ class WelcomeApp(Gtk.Application):
         )
 
         win = Gtk.ApplicationWindow(application=self, title="AetherOS Welcome")
-        win.set_default_size(620, 440)
+        win.set_default_size(620, 440 if IS_LIVE else 340)
         win.set_resizable(False)
 
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
@@ -107,26 +107,29 @@ class WelcomeApp(Gtk.Application):
         header.append(h_text)
         root.append(header)
 
-        # Install card
-        install_card = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
-        install_card.add_css_class("card")
-        ic_text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-        ic_text.set_hexpand(True)
-        self.inst_title = Gtk.Label(xalign=0)
-        self.inst_title.add_css_class("card-title")
-        self.inst_desc = Gtk.Label(xalign=0)
-        self.inst_desc.add_css_class("card-desc")
-        self.inst_desc.set_wrap(True)
-        ic_text.append(self.inst_title)
-        ic_text.append(self.inst_desc)
-        install_card.append(ic_text)
+        # Install card (only in Live session)
+        if IS_LIVE:
+            install_card = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+            install_card.add_css_class("card")
+            ic_text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+            ic_text.set_hexpand(True)
+            self.inst_title = Gtk.Label(xalign=0)
+            self.inst_title.add_css_class("card-title")
+            self.inst_desc = Gtk.Label(xalign=0)
+            self.inst_desc.add_css_class("card-desc")
+            self.inst_desc.set_wrap(True)
+            ic_text.append(self.inst_title)
+            ic_text.append(self.inst_desc)
+            install_card.append(ic_text)
 
-        self.inst_btn = Gtk.Button()
-        self.inst_btn.add_css_class("accent")
-        self.inst_btn.set_valign(Gtk.Align.CENTER)
-        self.inst_btn.connect("clicked", lambda *_: subprocess.Popen(["calamares-install-debian"]))
-        install_card.append(self.inst_btn)
-        root.append(install_card)
+            self.inst_btn = Gtk.Button()
+            self.inst_btn.add_css_class("accent")
+            self.inst_btn.set_valign(Gtk.Align.CENTER)
+            self.inst_btn.connect("clicked", lambda *_: subprocess.Popen(["calamares-install-debian"]))
+            install_card.append(self.inst_btn)
+            root.append(install_card)
+        else:
+            self.inst_title = None
 
         # AetherHub card (if installed)
         if Path("/usr/local/bin/aetherhub").exists():
@@ -178,9 +181,10 @@ class WelcomeApp(Gtk.Application):
         self.badge_lbl.set_text(t["live_badge"] if IS_LIVE else t["installed_badge"])
         self.title_lbl.set_text(t["title"])
         self.sub_lbl.set_text(t["subtitle"])
-        self.inst_title.set_text(t["install_title"])
-        self.inst_desc.set_text(t["install_desc"])
-        self.inst_btn.set_label(t["install_btn"])
+        if self.inst_title is not None:
+            self.inst_title.set_text(t["install_title"])
+            self.inst_desc.set_text(t["install_desc"])
+            self.inst_btn.set_label(t["install_btn"])
         if self.hub_title is not None:
             self.hub_title.set_text(t["hub_title"])
             self.hub_desc.set_text(t["hub_desc"])

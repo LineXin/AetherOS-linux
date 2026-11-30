@@ -1,3 +1,3 @@
 [org/gnome/login-screen]
-logo='/usr/share/pixmaps/aetheros-gdm-logo.png'
+logo=''
 disable-user-list=false

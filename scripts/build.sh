@@ -48,11 +48,9 @@ cd "$BUILD_DIR"
 $SUDO lb clean --purge || true
 rm -rf config auto local
 cp -a "$ROOT/config" "$BUILD_DIR/config"
-if [ "$DE" != "i3" ]; then
-  rm -rf "$BUILD_DIR/config/includes.chroot/etc/skel/wallpapers" \
-         "$BUILD_DIR/config/includes.chroot/etc/skel/.config/i3" \
-         "$BUILD_DIR/config/includes.chroot/usr/local/bin/aetheros-i3-cheatsheet"
-fi
+mkdir -p "$BUILD_DIR/config/includes.chroot/etc/aetheros"
+grep -vE '^(live-|calamares|gparted|testdisk|debootstrap|arch-install-scripts|squashfs-tools)' \
+  "$ROOT/config/packages/common.txt" > "$BUILD_DIR/config/includes.chroot/etc/aetheros/packages-base.txt"
 cp -f "$ROOT/config/packages/common.txt" "$BUILD_DIR/config/package-lists/common.list.chroot"
 cp -f "$ROOT/config/packages/${DE}.txt" "$BUILD_DIR/config/package-lists/desktop.list.chroot"
 

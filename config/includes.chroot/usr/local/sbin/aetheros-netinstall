@@ -1,0 +1,146 @@
+#!/bin/bash
+set -euo pipefail
+
+LOG="/tmp/aetheros-netinstall.log"
+exec > >(tee -a "$LOG") 2>&1
+
+TARGET="$(findmnt -rn -o TARGET | grep -E '^/tmp/calamares-root-[^/]+$' | head -n1 || true)"
+if [ -z "$TARGET" ] || [ ! -d "$TARGET" ]; then
+    echo "ERROR: Calamares target root mountpoint not found under /tmp/calamares-root-*" >&2
+    exit 1
+fi
+
+echo "AetherOS netinstall target: $TARGET"
+
+if ! curl -fsSI --max-time 15 http://deb.debian.org/debian/dists/trixie/Release >/dev/null 2>&1; then
+    echo "ERROR: Internet connection to deb.debian.org is required for installation." >&2
+    exit 1
+fi
+
+cleanup_mounts() {
+    for mp in dev/pts dev proc sys; do
+        if mountpoint -q "$TARGET/$mp" 2>/dev/null; then
+            umount -lf "$TARGET/$mp" || true
+        fi
+    done
+}
+trap cleanup_mounts EXIT
+
+echo "Running debootstrap (Debian Trixie amd64)..."
+debootstrap --arch=amd64 --variant=minbase \
+    --include=systemd-sysv,locales,sudo,dbus,network-manager,ca-certificates,gnupg,curl,wget,apt-transport-https,initramfs-tools \
+    trixie "$TARGET" http://deb.debian.org/debian
+
+cat > "$TARGET/etc/apt/sources.list" <<'EOF'
+deb http://deb.debian.org/debian trixie main contrib non-free-firmware
+deb http://deb.debian.org/debian trixie-updates main contrib non-free-firmware
+deb http://security.debian.org/debian-security trixie-security main contrib non-free-firmware
+EOF
+
+cp -L /etc/resolv.conf "$TARGET/etc/resolv.conf"
+
+mkdir -p "$TARGET/dev" "$TARGET/dev/pts" "$TARGET/proc" "$TARGET/sys"
+mountpoint -q "$TARGET/proc" || mount --bind /proc "$TARGET/proc"
+mountpoint -q "$TARGET/sys" || mount --bind /sys "$TARGET/sys"
+mountpoint -q "$TARGET/dev" || mount --bind /dev "$TARGET/dev"
+mountpoint -q "$TARGET/dev/pts" || mount --bind /dev/pts "$TARGET/dev/pts"
+
+GRUB_PKG="grub-pc"
+if [ -d /sys/firmware/efi ]; then
+    GRUB_PKG="grub-efi-amd64"
+fi
+
+BASE_PKGS="linux-image-amd64 $GRUB_PKG os-prober efibootmgr"
+if [ -f /etc/aetheros/packages-base.txt ]; then
+    while IFS= read -r pkg; do
+        pkg="${pkg%%#*}"
+        pkg="$(printf '%s' "$pkg" | xargs)"
+        [ -z "$pkg" ] && continue
+        BASE_PKGS="$BASE_PKGS $pkg"
+    done < /etc/aetheros/packages-base.txt
+fi
+
+echo "Installing base system and AetherOS packages..."
+chroot "$TARGET" env DEBIAN_FRONTEND=noninteractive apt-get update
+chroot "$TARGET" env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $BASE_PKGS
+
+echo "Copying AetherOS configs, branding, and binaries from LiveCD..."
+copy_path() {
+    src="$1"
+    if [ -e "$src" ] || [ -L "$src" ]; then
+        parent="$(dirname "$src")"
+        mkdir -p "$TARGET$parent"
+        cp -a "$src" "$TARGET$parent/"
+    fi
+}
+
+copy_path /etc/aetheros
+copy_path /etc/issue
+copy_path /etc/issue.net
+copy_path /etc/lsb-release
+copy_path /etc/default/grub.d
+copy_path /etc/dconf
+copy_path /etc/gtk-3.0
+copy_path /etc/gtk-4.0
+copy_path /etc/gdm3
+copy_path /etc/lightdm
+copy_path /etc/xdg/xfce4
+copy_path /etc/xdg/autostart/aetheros-welcome.desktop
+copy_path /etc/xdg/autostart/aetheros-wallpaper.desktop
+copy_path /etc/sudoers.d/aetherhub
+copy_path /etc/systemd/system/aetheros-tune.service
+copy_path /etc/sysctl.d/90-aetheros.conf
+copy_path /etc/skel
+
+copy_path /usr/local/bin/aetherhub
+copy_path /usr/local/bin/aetheros-welcome
+copy_path /usr/local/bin/aetheros-wallpaper
+copy_path /usr/local/bin/aetheros-i3-cheatsheet
+copy_path /usr/local/sbin/aetheros-tune
+copy_path /usr/local/sbin/aetheros-postinstall
+
+copy_path /usr/share/aetheros
+copy_path /usr/share/applications/aetherhub.desktop
+copy_path /usr/share/applications/aetheros-welcome.desktop
+copy_path /usr/share/polkit-1/actions/org.aetheros.tune.policy
+copy_path /usr/share/backgrounds
+copy_path /usr/share/gnome-background-properties/aetheros-wallpapers.xml
+copy_path /usr/share/plymouth/themes/aetheros
+copy_path /boot/grub/themes/aetheros
+
+# Copy AetherOS icons & pixmaps (never copy installer or GDM logo assets)
+for size in 48 64 128 256; do
+    copy_path "/usr/share/icons/hicolor/${size}x${size}/apps/aetheros.png"
+    copy_path "/usr/share/icons/hicolor/${size}x${size}/apps/distributor-logo.png"
+    copy_path "/usr/share/icons/hicolor/${size}x${size}/emblems/emblem-debian.png"
+    copy_path "/usr/share/icons/hicolor/${size}x${size}/emblems/emblem-debian-symbolic.png"
+done
+copy_path /usr/share/icons/hicolor/scalable/apps/aetherhub.svg
+copy_path /usr/share/pixmaps/aetheros.png
+copy_path /usr/share/pixmaps/debian-logo.png
+copy_path /usr/share/pixmaps/faces/aetheros.png
+for f in /usr/share/pixmaps/img*; do
+    [ -e "$f" ] && copy_path "$f"
+done
+
+# Copy Nerd Fonts if present on LiveCD, otherwise download
+if [ -d /usr/local/share/fonts/nerd-fonts ]; then
+    copy_path /usr/local/share/fonts/nerd-fonts
+else
+    mkdir -p "$TARGET/usr/local/share/fonts/nerd-fonts"
+    if curl -fsSL "https://github.com/ryanoasis/nerd-fonts/releases/latest/download/NerdFontsSymbolsOnly.zip" -o "$TARGET/tmp/nf.zip"; then
+        chroot "$TARGET" python3 -m zipfile -e /tmp/nf.zip /usr/local/share/fonts/nerd-fonts || true
+        rm -f "$TARGET/tmp/nf.zip"
+    fi
+fi
+
+# Ensure installer shortcut is not pinned in GNOME favorites on installed system
+if [ -f "$TARGET/etc/dconf/db/local.d/00-aetheros-defaults" ]; then
+    sed -i "s/'aetheros-installer.desktop', *//g; s/, *'aetheros-installer.desktop'//g" \
+        "$TARGET/etc/dconf/db/local.d/00-aetheros-defaults"
+fi
+
+chroot "$TARGET" systemctl enable NetworkManager || true
+chroot "$TARGET" systemctl enable aetheros-tune.service || true
+
+echo "AetherOS base netinstall complete."

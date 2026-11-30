@@ -97,11 +97,9 @@ rm -f "$WORK/filesystem.squashfs"
 
 echo "Overlaying config/includes.chroot/..."
 $SUDO cp -r --preserve=mode,timestamps "$ROOT/config/includes.chroot/." "$WORK/squashfs-root/"
-if [ "$DE" != "i3" ]; then
-  $SUDO rm -rf "$WORK/squashfs-root/etc/skel/wallpapers" \
-               "$WORK/squashfs-root/etc/skel/.config/i3" \
-               "$WORK/squashfs-root/usr/local/bin/aetheros-i3-cheatsheet"
-fi
+$SUDO mkdir -p "$WORK/squashfs-root/etc/aetheros"
+grep -vE '^(live-|calamares|gparted|testdisk|debootstrap|arch-install-scripts|squashfs-tools)' \
+  "$ROOT/config/packages/common.txt" | $SUDO tee "$WORK/squashfs-root/etc/aetheros/packages-base.txt" >/dev/null
 
 # Install any newly added packages not yet present in the base squashfs
 PKGS_TO_INSTALL=""
