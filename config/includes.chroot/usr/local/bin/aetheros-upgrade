@@ -1,0 +1,168 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REPOSITORY="https://github.com/LineXin/AetherOS-linux.git"
+BRANCH="main"
+OVERLAY_PATH="config/includes.chroot"
+APPS_ONLY=false
+CONFIGS_ONLY=false
+
+usage() {
+  cat <<'EOF'
+Usage: aetheros-upgrade [--apps-only | --configs-only]
+
+Build and install AetherOS applications from the latest source on GitHub.
+Configuration-file updates are shown and require explicit confirmation.
+
+Options:
+  --apps-only      Update AetherOS applications, leave configuration unchanged
+  --configs-only   Update configuration files, do not build applications
+  -h, --help       Show this help
+EOF
+}
+
+fail() {
+  printf 'aetheros-upgrade: %s\n' "$*" >&2
+  exit 1
+}
+
+while (($#)); do
+  case "$1" in
+    --apps-only)
+      APPS_ONLY=true
+      ;;
+    --configs-only)
+      CONFIGS_ONLY=true
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      usage >&2
+      fail "unknown option: $1"
+      ;;
+  esac
+  shift
+done
+
+if [[ "$APPS_ONLY" == true && "$CONFIGS_ONLY" == true ]]; then
+  fail "--apps-only and --configs-only cannot be used together"
+fi
+
+for command_name in git mktemp; do
+  command -v "$command_name" >/dev/null 2>&1 || fail "required command not found: $command_name"
+done
+
+WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/aetheros-upgrade.XXXXXX")"
+trap 'rm -rf "$WORK_DIR"' EXIT
+
+SOURCE_DIR="$WORK_DIR/source"
+printf 'Fetching AetherOS sources from %s (%s)...\n' "$REPOSITORY" "$BRANCH"
+git clone --depth 1 --branch "$BRANCH" "$REPOSITORY" "$SOURCE_DIR"
+
+APP_COUNT=0
+if [[ "$CONFIGS_ONLY" == false ]]; then
+  for command_name in cargo pkg-config; do
+    command -v "$command_name" >/dev/null 2>&1 ||
+      fail "missing build tool '$command_name'; install build-essential cargo libgtk-4-dev pkg-config"
+  done
+  pkg-config --exists gtk4 ||
+    fail "GTK4 development files are missing; install libgtk-4-dev"
+
+  for app in aetherhub aetheros-welcome; do
+    manifest="$SOURCE_DIR/$app/Cargo.toml"
+    [[ -f "$manifest" ]] || fail "source manifest not found: $manifest"
+    printf 'Building %s from source...\n' "$app"
+    cargo build --release --manifest-path "$manifest"
+    binary="$SOURCE_DIR/$app/target/release/$app"
+    [[ -x "$binary" ]] || fail "build did not produce executable: $binary"
+    APP_COUNT=$((APP_COUNT + 1))
+  done
+fi
+
+CONFIG_FILES=()
+if [[ "$APPS_ONLY" == false ]]; then
+  OVERLAY_DIR="$SOURCE_DIR/$OVERLAY_PATH"
+  [[ -d "$OVERLAY_DIR" ]] || fail "configuration overlay not found: $OVERLAY_DIR"
+
+  while IFS= read -r -d '' source_file; do
+    relative_path="${source_file#"$OVERLAY_DIR"/}"
+    case "$relative_path" in
+      usr/local/bin/aetherhub|usr/local/bin/aetheros-welcome)
+        continue
+        ;;
+    esac
+    target_file="/$relative_path"
+    if [[ -d "$target_file" && ! -L "$target_file" ]]; then
+      fail "cannot update '$target_file': a directory exists where a file is expected"
+    fi
+    if [[ ! -e "$target_file" && ! -L "$target_file" ]] || ! cmp -s -- "$source_file" "$target_file"; then
+      CONFIG_FILES+=("$relative_path")
+    fi
+  done < <(find "$OVERLAY_DIR" -type f -print0)
+fi
+
+if ((${#CONFIG_FILES[@]})); then
+  printf '\nAetherOS configuration changes available (%s files):\n' "${#CONFIG_FILES[@]}"
+  printf '  /%s\n' "${CONFIG_FILES[@]}"
+  printf '\nExisting files will be backed up under /var/backups/aetheros-upgrade.\n'
+
+  if [[ -r /dev/tty && -w /dev/tty ]]; then
+    printf 'Apply these configuration updates? [y/N] ' > /dev/tty
+    if IFS= read -r answer < /dev/tty && [[ "$answer" =~ ^[Yy]([Ee][Ss])?$ ]]; then
+      APPLY_CONFIGS=true
+    else
+      APPLY_CONFIGS=false
+      printf 'Configuration updates skipped.\n'
+    fi
+  else
+    APPLY_CONFIGS=false
+    printf 'No interactive terminal; configuration updates skipped.\n'
+  fi
+else
+  APPLY_CONFIGS=false
+  if [[ "$APPS_ONLY" == false ]]; then
+    printf 'AetherOS configuration files are already up to date.\n'
+  fi
+fi
+
+run_as_root() {
+  if [[ "$EUID" -eq 0 ]]; then
+    "$@"
+  elif command -v sudo >/dev/null 2>&1; then
+    sudo -- "$@"
+  else
+    fail "root privileges are required; run this command as root or install sudo"
+  fi
+}
+
+if [[ "$APP_COUNT" -gt 0 ]]; then
+  for app in aetherhub aetheros-welcome; do
+    binary="$SOURCE_DIR/$app/target/release/$app"
+    run_as_root install -D -m 0755 -- "$binary" "/usr/local/bin/$app"
+    printf 'Installed %s.\n' "$app"
+  done
+fi
+
+if "$APPLY_CONFIGS"; then
+  backup_root="/var/backups/aetheros-upgrade/$(date -u +%Y%m%dT%H%M%SZ)-$$"
+  for relative_path in "${CONFIG_FILES[@]}"; do
+    source_file="$SOURCE_DIR/$OVERLAY_PATH/$relative_path"
+    target_file="/$relative_path"
+    mode="$(stat -c '%a' "$source_file")"
+    case "$relative_path" in
+      usr/local/bin/*|usr/local/sbin/*) mode=0755 ;;
+    esac
+
+    if [[ -e "$target_file" || -L "$target_file" ]]; then
+      run_as_root install -d -m 0755 -- "$backup_root/$(dirname "$relative_path")"
+      run_as_root cp -a -- "$target_file" "$backup_root/$relative_path"
+    fi
+    run_as_root install -D -m "$mode" -- "$source_file" "$target_file"
+    printf 'Updated /%s\n' "$relative_path"
+  done
+  printf 'Previous configuration files are backed up in %s.\n' "$backup_root"
+fi
+
+printf 'AetherOS upgrade finished.\n'

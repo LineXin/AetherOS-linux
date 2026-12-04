@@ -8,6 +8,7 @@ chmod 0755 config/includes.chroot/usr/local/sbin/aetheros-tune
 chmod 0755 config/includes.chroot/usr/local/sbin/aetheros-netinstall
 chmod 0755 config/includes.chroot/usr/local/sbin/aetheros-postinstall
 chmod 0755 config/includes.chroot/usr/local/bin/aetherhub
+chmod 0755 config/includes.chroot/usr/local/bin/aetheros-upgrade
 chmod 0755 config/includes.chroot/usr/local/bin/aetheros-wallpaper
 chmod 0755 config/includes.chroot/usr/local/bin/aetheros-welcome
 echo "AetherOS live-build file modes prepared."

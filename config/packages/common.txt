@@ -3,6 +3,11 @@ sudo
 curl
 wget
 git
+build-essential
+cargo
+rustc
+libgtk-4-dev
+pkg-config
 python3
 python3-gi
 gir1.2-gtk-4.0

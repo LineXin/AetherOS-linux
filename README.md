@@ -63,6 +63,14 @@ The resulting `.iso` (or split parts) and `SHA256SUMS` will be written to `outpu
 
 ---
 
+## Updating an installed system
+
+Run `aetheros-upgrade` to fetch the latest AetherOS source from the `main` branch and build AetherHub and AetherOS Welcome locally with Cargo. It uses `sudo` only when installing files. Configuration changes are listed separately and are applied only after interactive confirmation; replaced files are saved under `/var/backups/aetheros-upgrade/`.
+
+Use `aetheros-upgrade --apps-only` to update applications without touching configuration, or `aetheros-upgrade --configs-only` to review and apply configuration updates without building applications. The command updates AetherOS-provided files only; it does not upgrade Debian packages or the operating system.
+
+---
+
 ## CI / Automated Publishing
 
 - **Official Release (`release.yml`)**: Open **Actions** → **Publish Official AetherOS Release**, choose `release_tag`, `release_title`, and `editions` (`both`, `all`, `xfce`, `gnome`, `i3`) to publish a full GitHub Release.
