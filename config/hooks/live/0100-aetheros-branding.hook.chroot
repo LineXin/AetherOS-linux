@@ -80,9 +80,6 @@ if command -v gtk-update-icon-cache >/dev/null 2>&1; then
 fi
 
 rm -f /usr/share/applications/install-debian.desktop \
-      /usr/share/applications/calamares-install-debian.desktop \
-      /etc/xdg/autostart/calamares-desktop-icon.desktop \
-      /usr/share/glib-2.0/schemas/96_calamares-settings-debian.gschema.override \
       /usr/share/pixmaps/aetheros-gdm-logo.png
 
 if command -v glib-compile-schemas >/dev/null 2>&1 && [ -d /usr/share/glib-2.0/schemas ]; then
