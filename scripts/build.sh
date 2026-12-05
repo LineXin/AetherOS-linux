@@ -39,6 +39,15 @@ if command -v cargo >/dev/null 2>&1 && [ -f "$ROOT/aetheros-welcome/Cargo.toml" 
     "$ROOT/config/includes.chroot/usr/local/bin/aetheros-welcome"
 fi
 
+if command -v cargo >/dev/null 2>&1 && [ -f "$ROOT/aether-installer/Cargo.toml" ]; then
+  echo "Building Aether Installer (Rust + GTK4)..."
+  cargo build --release --manifest-path "$ROOT/aether-installer/Cargo.toml"
+  install -D -m 0755 "$ROOT/aether-installer/target/release/aether-installer" \
+    "$ROOT/config/includes.chroot/usr/local/bin/aether-installer"
+  install -D -m 0644 "$ROOT/aether-installer/org.aetheros.installer.desktop" \
+    "$ROOT/config/includes.chroot/usr/share/applications/org.aetheros.installer.desktop"
+fi
+
 mkdir -p "$OUT" "$BUILD_DIR"
 rm -f "$OUT"/*.iso "$OUT"/*.part-* "$OUT/SHA256SUMS"
 
