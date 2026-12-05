@@ -220,7 +220,27 @@ impl Drop for MountGuard {
     }
 }
 
-fn install_system(config: &InstallConfig, efi: &str, root: &str) -> Result<(), String> {
+fn check_offline_source(desktop: &str) -> Result<(), String> {
+    let executable = match desktop {
+        "XFCE" => "/usr/bin/xfce4-session",
+        "GNOME" => "/usr/bin/gnome-session",
+        "i3" => "/usr/bin/i3",
+        _ => return Err("Unsupported desktop environment.".into()),
+    };
+    if !Path::new(executable).is_file() {
+        return Err(format!(
+            "No internet connection and this live ISO does not contain {desktop}. Build or boot an ISO with that desktop, or connect to the internet. No disk changes were made."
+        ));
+    }
+    for required in ["/usr/sbin/grub-install", "/usr/sbin/update-grub", "/usr/sbin/update-initramfs"] {
+        if !Path::new(required).exists() {
+            return Err(format!("Offline installation is missing required tool {required}. No disk changes were made."));
+        }
+    }
+    Ok(())
+}
+
+fn install_system(config: &InstallConfig, efi: &str, root: &str, online: bool) -> Result<(), String> {
     let _mount_guard = MountGuard;
     if config.mode == Mode::Clean {
         run("mkfs.fat", &["-F", "32", efi])?;
@@ -232,9 +252,20 @@ fn install_system(config: &InstallConfig, efi: &str, root: &str) -> Result<(), S
     fs::create_dir_all(root_path.join("boot/efi")).map_err(|e| e.to_string())?;
     run("mount", &[efi, root_path.join("boot/efi").to_str().unwrap_or("")])?;
 
-    // debootstrap is the network-dependent base-system stage. Offline installs stop here with
-    // a clear error instead of silently claiming success or producing a broken installation.
-    run("debootstrap", &["--arch=amd64", SUITE, TARGET, "https://deb.debian.org/debian"])?;
+    if online {
+        run("debootstrap", &["--arch=amd64", SUITE, TARGET, "https://deb.debian.org/debian"])?;
+    } else {
+        // The live ISO already contains a complete, bootable AetherOS userspace. Reuse it
+        // offline, while excluding runtime mounts and temporary live-session state.
+        run("rsync", &[
+            "-aAXH", "--numeric-ids", "--delete",
+            "--exclude=/dev/***", "--exclude=/proc/***", "--exclude=/sys/***",
+            "--exclude=/run/***", "--exclude=/tmp/***", "--exclude=/mnt/***",
+            "--exclude=/media/***", "--exclude=/boot/efi/***",
+            "--exclude=/run/live/***", "--exclude=/lib/live/mount/***",
+            "/", "/mnt/aetheros-target/",
+        ])?;
+    }
 
     for (source, dest) in [
         ("/dev", "dev"),
@@ -277,9 +308,12 @@ echo 'XKBMODEL="pc105"' > /etc/default/keyboard
 echo 'XKBLAYOUT="{keyboard}"' >> /etc/default/keyboard
 echo 'XKBVARIANT=""' >> /etc/default/keyboard
 echo 'XKBOPTIONS=""' >> /etc/default/keyboard
-apt-get update
-apt-get install -y linux-image-amd64 grub-efi-amd64 sudo network-manager locales keyboard-configuration {desktop_packages}
-useradd -m -s /bin/bash -G sudo {username}
+{package_stage}
+if ! id -u {username} >/dev/null 2>&1; then
+  useradd -m -s /bin/bash -G sudo {username}
+else
+  usermod -aG sudo {username}
+fi
 "#,
         hostname=config.hostname,
         timezone=config.timezone,
@@ -287,6 +321,11 @@ useradd -m -s /bin/bash -G sudo {username}
         keyboard=config.keyboard,
         desktop_packages=desktop_packages,
         username=config.username,
+        package_stage=if online {
+            format!("apt-get update\napt-get install -y linux-image-amd64 grub-efi-amd64 sudo network-manager locales keyboard-configuration {desktop_packages}")
+        } else {
+            String::from("# Offline mode: reuse the packages already present in the live ISO.")
+        },
     );
     chroot(TARGET, &script)?;
 
@@ -327,8 +366,10 @@ systemctl enable NetworkManager
 pub fn execute(config: InstallConfig) -> Result<(), String> {
     require_root()?;
     validate_identity(&config)?;
-    if !internet_available() {
-        return Err("No internet connection was detected. The Debian base system cannot be downloaded, so no disk changes were made. Connect to the internet and retry.".into());
+    let online = internet_available();
+    if !online {
+        check_offline_source(&config.desktop)?;
+        eprintln!("No internet connection. Continuing with the AetherOS live system already on this ISO.");
     }
     if !Path::new("/sys/firmware/efi").exists() {
         return Err("This first installer engine supports UEFI systems only. Boot the live USB in UEFI mode.".into());
@@ -343,7 +384,7 @@ pub fn execute(config: InstallConfig) -> Result<(), String> {
         }
     };
 
-    install_system(&config, &efi, &root)
+    install_system(&config, &efi, &root, online)
 }
 
 pub fn internet_available() -> bool {
