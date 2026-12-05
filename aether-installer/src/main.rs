@@ -1,17 +1,17 @@
 use gtk::prelude::*;
-use gtk::{Application, ApplicationWindow, Box as GtkBox, Button, ComboBoxText, Label, Orientation, Stack, StackTransitionType};
-use std::process::Command;
+use gtk::{
+    Application, ApplicationWindow, Box as GtkBox, Button, CheckButton, ComboBoxText, Entry,
+    Label, Orientation, PasswordEntry, Stack, StackTransitionType,
+};
+use std::cell::Cell;
+use std::process::{Command, Stdio};
+use std::rc::Rc;
+use std::io::Write;
+use std::time::Duration;
 
-const PAGES: [(&str, &str); 9] = [
-    ("welcome", "Welcome to AetherOS"),
-    ("region", "Language & time"),
-    ("keyboard", "Keyboard layout"),
-    ("desktop", "Choose your desktop"),
-    ("disk", "Disk setup"),
-    ("about", "About AetherOS"),
-    ("network", "Internet connection"),
-    ("install", "Install AetherOS"),
-    ("finish", "Installation complete"),
+const PAGES: [&str; 9] = [
+    "welcome", "region", "keyboard", "desktop", "disk",
+    "about", "network", "install", "finish",
 ];
 
 fn heading(text: &str) -> Label {
@@ -30,9 +30,9 @@ fn paragraph(text: &str) -> Label {
 }
 
 fn page_box(title: &str, description: &str) -> GtkBox {
-    let page = GtkBox::new(Orientation::Vertical, 18);
-    page.set_margin_top(28);
-    page.set_margin_bottom(28);
+    let page = GtkBox::new(Orientation::Vertical, 14);
+    page.set_margin_top(26);
+    page.set_margin_bottom(26);
     page.set_margin_start(32);
     page.set_margin_end(32);
     page.append(&heading(title));
@@ -40,169 +40,70 @@ fn page_box(title: &str, description: &str) -> GtkBox {
     page
 }
 
-fn add_combo(page: &GtkBox, title: &str, values: &[&str]) {
+fn combo(page: &GtkBox, title: &str, values: &[&str]) -> ComboBoxText {
     page.append(&paragraph(title));
-    let combo = ComboBoxText::new();
+    let widget = ComboBoxText::new();
     for value in values {
-        combo.append_text(value);
+        widget.append_text(value);
     }
-    combo.set_active(Some(0));
-    page.append(&combo);
+    widget.set_active(Some(0));
+    page.append(&widget);
+    widget
+}
+
+fn text_entry(page: &GtkBox, title: &str, placeholder: &str) -> Entry {
+    page.append(&paragraph(title));
+    let entry = Entry::new();
+    entry.set_placeholder_text(Some(placeholder));
+    page.append(&entry);
+    entry
 }
 
 fn detected_disks() -> Vec<String> {
     let output = Command::new("lsblk")
         .args(["-J", "-o", "NAME,SIZE,TYPE,MODEL"])
         .output();
-
     let Ok(output) = output else { return Vec::new(); };
     if !output.status.success() { return Vec::new(); }
-
     let Ok(json) = serde_json::from_slice::<serde_json::Value>(&output.stdout) else {
         return Vec::new();
     };
-
     json.get("blockdevices")
-        .and_then(|value| value.as_array())
-        .map(|devices| {
-            devices.iter()
-                .filter(|device| device.get("type").and_then(|v| v.as_str()) == Some("disk"))
-                .map(|device| {
-                    let name = device.get("name").and_then(|v| v.as_str()).unwrap_or("unknown");
-                    let size = device.get("size").and_then(|v| v.as_str()).unwrap_or("unknown size");
-                    let model = device.get("model").and_then(|v| v.as_str()).unwrap_or("").trim();
-                    format!("/dev/{name} — {size} — {model}")
-                })
-                .collect()
-        })
+        .and_then(|v| v.as_array())
+        .map(|devices| devices.iter()
+            .filter(|d| d.get("type").and_then(|v| v.as_str()) == Some("disk"))
+            .map(|d| {
+                let name = d.get("name").and_then(|v| v.as_str()).unwrap_or("unknown");
+                let size = d.get("size").and_then(|v| v.as_str()).unwrap_or("unknown size");
+                let model = d.get("model").and_then(|v| v.as_str()).unwrap_or("").trim();
+                format!("/dev/{name} — {size} — {model}")
+            })
+            .collect())
         .unwrap_or_default()
 }
 
-fn build_pages(stack: &Stack) {
-    let welcome = page_box(
-        "Welcome to AetherOS",
-        "A clean, refined Linux experience. This wizard will guide you through configuring your system.",
-    );
-    welcome.append(&paragraph("PURE. FAST. REFINED."));
-    stack.add_named(&welcome, Some(PAGES[0].0));
-
-    let region = page_box(
-        "Language and time",
-        "Choose the language and time zone for your new installation.",
-    );
-    add_combo(&region, "Language", &["English (US)", "Русский", "Қазақша"]);
-    add_combo(&region, "Time zone", &["Asia/Almaty", "Asia/Qostanay", "Etc/UTC"]);
-    add_combo(&region, "Clock format", &["24-hour", "12-hour"]);
-    stack.add_named(&region, Some(PAGES[1].0));
-
-    let keyboard = page_box(
-        "Keyboard layout",
-        "Select the keyboard layout that will be used after installation.",
-    );
-    add_combo(&keyboard, "Layout", &["English (US)", "Russian", "Kazakh"]);
-    stack.add_named(&keyboard, Some(PAGES[2].0));
-
-    let desktop = page_box(
-        "Choose your desktop",
-        "Select the desktop environment for AetherOS.",
-    );
-    add_combo(&desktop, "Desktop environment", &["XFCE", "GNOME", "i3"]);
-    stack.add_named(&desktop, Some(PAGES[3].0));
-
-    let disk = page_box(
-        "Choose an installation target",
-        "Select a detected drive and an installation mode. This preview only reads disk information.",
-    );
-    let disk_picker = ComboBoxText::new();
-    let available_disks = detected_disks();
-    if available_disks.is_empty() {
-        disk_picker.append_text("No disks detected");
-        disk_picker.set_sensitive(false);
-    } else {
-        for device in &available_disks {
-            disk_picker.append_text(device);
-        }
-        disk_picker.set_active(Some(0));
-    }
-    disk.append(&paragraph("Target disk"));
-    disk.append(&disk_picker);
-
-    disk.append(&paragraph("Installation mode"));
-    let clean = gtk::CheckButton::with_label("Clean installation (erase selected disk)");
-    clean.set_active(true);
-    let dual = gtk::CheckButton::with_label("Install alongside another operating system (dual boot)");
-    dual.set_group(Some(&clean));
-    let manual = gtk::CheckButton::with_label("Manual partitioning");
-    manual.set_group(Some(&clean));
-    disk.append(&clean);
-    disk.append(&dual);
-    disk.append(&manual);
-    disk.append(&paragraph("Disk writing is disabled in this preview. These choices are not applied and no partitions will be changed."));
-    stack.add_named(&disk, Some(PAGES[4].0));
-
-    let about = page_box(
-        "A project built by its community",
-        "AetherOS is an independent Linux project focused on a clean, fast and refined desktop experience. It is based on Debian.",
-    );
-    about.append(&heading("The developers"));
-    about.append(&paragraph("LineXin — Founder and lead developer of AetherOS."));
-    about.append(&paragraph("Kilib1k — Developer and collaborator on AetherOS, including the idea for a purpose-built installer."));
-    stack.add_named(&about, Some(PAGES[5].0));
-
-    let network = page_box(
-        "Internet connection",
-        "An internet connection is recommended for downloading packages and updates. You can continue without it, but some installation features may be unavailable.",
-    );
-    let status = Label::new(Some("Connection has not been checked yet."));
-    status.set_xalign(0.0);
-    let check = Button::with_label("Check connection");
-    let status_clone = status.clone();
-    check.connect_clicked(move |_| {
-        let online = Command::new("curl")
-            .args(["-Is", "--max-time", "4", "https://deb.debian.org"])
-            .output()
-            .map(|result| result.status.success())
-            .unwrap_or(false);
-        status_clone.set_text(if online {
-            "Internet connection detected."
-        } else {
-            "No internet connection detected. You can continue offline."
-        });
-    });
-    network.append(&check);
-    network.append(&status);
-    stack.add_named(&network, Some(PAGES[6].0));
-
-    let install = page_box(
-        "Ready to install",
-        "Review your selections before continuing. The installation engine is not connected in this preview build, so this screen will not write to disks.",
-    );
-    install.append(&paragraph("The real installer backend must validate the target, prepare partitions, install the base system, configure the bootloader and verify the result before this step can be enabled."));
-    stack.add_named(&install, Some(PAGES[7].0));
-
-    let finish = page_box(
-        "Thank you for trying AetherOS",
-        "The installer interface preview has finished. No operating-system installation was performed.",
-    );
-    finish.append(&paragraph("You can close this window."));
-    stack.add_named(&finish, Some(PAGES[8].0));
+struct Selections {
+    language: ComboBoxText,
+    timezone: ComboBoxText,
+    keyboard: ComboBoxText,
+    desktop: ComboBoxText,
+    disk: ComboBoxText,
+    clean: CheckButton,
+    dual: CheckButton,
+    manual: CheckButton,
+    root_partition: Entry,
+    efi_partition: Entry,
+    confirmation: Entry,
+    username: Entry,
+    hostname: Entry,
+    password: PasswordEntry,
 }
 
-fn load_css() {
-    let provider = gtk::CssProvider::new();
-    provider.load_from_data(include_str!("../style.css"));
-    if let Some(display) = gtk::gdk::Display::default() {
-        gtk::style_context_add_provider_for_display(
-            &display,
-            &provider,
-            gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
-        );
-    }
+fn selected(widget: &ComboBoxText) -> String {
+    widget.active_text().map(|v| v.to_string()).unwrap_or_default()
 }
 
 fn build_ui(app: &Application) {
-    load_css();
-
     let root = GtkBox::new(Orientation::Vertical, 0);
     root.add_css_class("installer-root");
 
@@ -218,7 +119,7 @@ fn build_ui(app: &Application) {
     let spacer = GtkBox::new(Orientation::Horizontal, 0);
     spacer.set_hexpand(true);
     header.append(&spacer);
-    let version = Label::new(Some("Preview 0.1.0"));
+    let version = Label::new(Some("0.2.0"));
     version.add_css_class("muted");
     header.append(&version);
     root.append(&header);
@@ -228,7 +129,114 @@ fn build_ui(app: &Application) {
     stack.set_transition_duration(180);
     stack.set_hexpand(true);
     stack.set_vexpand(true);
-    build_pages(&stack);
+
+    let welcome = page_box(
+        "Welcome to AetherOS",
+        "A clean, refined Linux experience. This wizard will guide you through installing AetherOS on your computer.",
+    );
+    welcome.append(&heading("PURE. FAST. REFINED."));
+    stack.add_named(&welcome, Some(PAGES[0]));
+
+    let region = page_box("Language and time", "Choose the language and time zone for your new system.");
+    let language = combo(&region, "Language", &["English (US)", "Русский", "Қазақша"]);
+    let timezone = combo(&region, "Time zone", &["Asia/Almaty", "Asia/Qostanay", "Etc/UTC"]);
+    combo(&region, "Clock format", &["24-hour", "12-hour"]);
+    stack.add_named(&region, Some(PAGES[1]));
+
+    let keyboard_page = page_box("Keyboard layout", "Choose the keyboard layout used after installation.");
+    let keyboard = combo(&keyboard_page, "Layout", &["English (US)", "Русский", "Қазақша"]);
+    stack.add_named(&keyboard_page, Some(PAGES[2]));
+
+    let desktop_page = page_box("Choose your desktop", "Select the desktop environment to install.");
+    let desktop = combo(&desktop_page, "Desktop environment", &["XFCE", "GNOME", "i3"]);
+    stack.add_named(&desktop_page, Some(PAGES[3]));
+
+    let disk_page = page_box(
+        "Disk setup",
+        "Clean installation erases the selected disk. Dual Boot and Manual require an already-created Linux root partition and an existing EFI System Partition.",
+    );
+    let disk = combo(&disk_page, "Target disk (clean install)", &[]);
+    let disks = detected_disks();
+    for device in &disks {
+        disk.append_text(device);
+    }
+    if !disks.is_empty() {
+        disk.set_active(Some(0));
+    } else {
+        disk.append_text("No disks detected");
+        disk.set_active(Some(0));
+        disk.set_sensitive(false);
+    }
+
+    disk_page.append(&paragraph("Installation mode"));
+    let clean = CheckButton::with_label("Clean installation — erase entire selected disk");
+    clean.set_active(true);
+    let dual = CheckButton::with_label("Dual Boot — use a dedicated, already-created Linux partition");
+    dual.set_group(Some(&clean));
+    let manual = CheckButton::with_label("Manual — specify existing root and EFI partitions");
+    manual.set_group(Some(&clean));
+    disk_page.append(&clean);
+    disk_page.append(&dual);
+    disk_page.append(&manual);
+
+    let root_partition = text_entry(&disk_page, "Linux root partition (Dual Boot / Manual)", "Example: /dev/sda3");
+    let efi_partition = text_entry(&disk_page, "Existing EFI System Partition", "Example: /dev/sda1");
+    let confirmation = text_entry(&disk_page, "Destructive-operation confirmation", "Type ERASE /dev/sda or FORMAT /dev/sda3");
+    disk_page.append(&paragraph("The EFI partition is reused and is never formatted in Dual Boot or Manual mode. The selected Linux root partition will be formatted."));
+    stack.add_named(&disk_page, Some(PAGES[4]));
+
+    let about = page_box(
+        "About AetherOS",
+        "AetherOS is an independent Debian-based Linux distribution focused on a clean, fast and refined desktop experience.",
+    );
+    about.append(&heading("The developers"));
+    about.append(&paragraph("LineXin — Founder and lead developer of AetherOS."));
+    about.append(&paragraph("Kilib1k — Developer and collaborator; proposed the idea of creating a native AetherOS installer."));
+    stack.add_named(&about, Some(PAGES[5]));
+
+    let network = page_box(
+        "Internet connection",
+        "A connection is needed to download Debian packages during installation. If the check fails, you may continue to the review screen, but the installation engine will stop before changing disks.",
+    );
+    let network_status = paragraph("Connection has not been checked yet.");
+    let check_network = Button::with_label("Check connection");
+    let network_status_clone = network_status.clone();
+    check_network.connect_clicked(move |_| {
+        let online = Command::new("curl")
+            .args(["-fsSI", "--max-time", "5", "https://deb.debian.org/debian/"])
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false);
+        network_status_clone.set_text(if online {
+            "Internet connection detected."
+        } else {
+            "No internet connection detected. You can continue, but installation cannot download the base system."
+        });
+    });
+    network.append(&check_network);
+    network.append(&network_status);
+    stack.add_named(&network, Some(PAGES[6]));
+
+    let install = page_box(
+        "Review and install",
+        "Check your choices. The installer will request administrator authorization, prepare the selected partitions, install Debian 13, configure your desktop and install the UEFI bootloader.",
+    );
+    let username = text_entry(&install, "Create user", "aether");
+    let hostname = text_entry(&install, "Computer name", "aetheros");
+    let password = PasswordEntry::new();
+    password.set_placeholder_text(Some("At least 10 characters"));
+    install.append(&paragraph("Account password"));
+    install.append(&password);
+    let install_status = paragraph("Ready when you are. No disk changes have been made.");
+    install.append(&install_status);
+    stack.add_named(&install, Some(PAGES[7]));
+
+    let finish = page_box(
+        "AetherOS installation complete",
+        "AetherOS has been installed successfully. Remove the USB installation media and restart your computer.",
+    );
+    stack.add_named(&finish, Some(PAGES[8]));
+
     root.append(&stack);
 
     let footer = GtkBox::new(Orientation::Horizontal, 12);
@@ -237,21 +245,25 @@ fn build_ui(app: &Application) {
     footer.set_margin_start(24);
     footer.set_margin_end(24);
     footer.add_css_class("footer");
-
     let back = Button::with_label("Back");
     let next = Button::with_label("Next");
     next.add_css_class("suggested-action");
-    let cancel = Button::with_label("Close");
+    let close = Button::with_label("Close");
     let footer_spacer = GtkBox::new(Orientation::Horizontal, 0);
     footer_spacer.set_hexpand(true);
     footer.append(&back);
     footer.append(&footer_spacer);
-    footer.append(&cancel);
+    footer.append(&close);
     footer.append(&next);
     root.append(&footer);
 
-    let current = std::rc::Rc::new(std::cell::Cell::new(0usize));
-    stack.set_visible_child_name(PAGES[0].0);
+    let selections = Rc::new(Selections {
+        language, timezone, keyboard, desktop, disk, clean, dual, manual,
+        root_partition, efi_partition, confirmation, username, hostname, password,
+    });
+
+    let current = Rc::new(Cell::new(0usize));
+    stack.set_visible_child_name(PAGES[0]);
 
     let stack_back = stack.clone();
     let current_back = current.clone();
@@ -260,33 +272,159 @@ fn build_ui(app: &Application) {
     back.connect_clicked(move |_| {
         let index = current_back.get().saturating_sub(1);
         current_back.set(index);
-        stack_back.set_visible_child_name(PAGES[index].0);
+        stack_back.set_visible_child_name(PAGES[index]);
         back_back.set_sensitive(index > 0);
-        next_back.set_label(if index == PAGES.len() - 1 { "Finish" } else { "Next" });
+        next_back.set_label(if index == 7 { "Install" } else if index == 8 { "Finish" } else { "Next" });
     });
+
+    let app_close = app.clone();
+    close.connect_clicked(move |_| app_close.quit());
 
     let stack_next = stack.clone();
     let current_next = current.clone();
-    let next_back = next.clone();
     let back_next = back.clone();
+    let next_next = next.clone();
+    let selections_next = selections.clone();
+    let status_next = install_status.clone();
+    let app_next = app.clone();
     next.connect_clicked(move |_| {
-        let index = (current_next.get() + 1).min(PAGES.len() - 1);
-        current_next.set(index);
-        stack_next.set_visible_child_name(PAGES[index].0);
-        back_next.set_sensitive(index > 0);
-        next_back.set_label(if index == PAGES.len() - 1 { "Finish" } else { "Next" });
+        let index = current_next.get();
+        if index == 8 {
+            app_next.quit();
+            return;
+        }
+        if index != 7 {
+            let new_index = index + 1;
+            current_next.set(new_index);
+            stack_next.set_visible_child_name(PAGES[new_index]);
+            back_next.set_sensitive(true);
+            next_next.set_label(if new_index == 7 { "Install" } else { "Next" });
+            return;
+        }
+
+        let s = selections_next.clone();
+        let username_value = s.username.text().to_string();
+        let hostname_value = s.hostname.text().to_string();
+        let password_value = s.password.text().to_string();
+        if username_value.is_empty() || hostname_value.is_empty() || password_value.is_empty() {
+            status_next.set_text("Please enter a username, computer name and password.");
+            return;
+        }
+        if password_value.len() < 10 {
+            status_next.set_text("Choose a password with at least 10 characters.");
+            return;
+        }
+
+        let (mode, mut args, confirmation_prefix) = if s.clean.is_active() {
+            let disk_value = selected(&s.disk);
+            let disk_path = disk_value.split_whitespace().next().unwrap_or("");
+            ("clean", vec![disk_path.to_string()], format!("ERASE {disk_path}"))
+        } else if s.dual.is_active() {
+            let root = s.root_partition.text().to_string();
+            let efi = s.efi_partition.text().to_string();
+            ("dual", vec![root.clone(), efi], format!("FORMAT {root}"))
+        } else {
+            let root = s.root_partition.text().to_string();
+            let efi = s.efi_partition.text().to_string();
+            ("manual", vec![root.clone(), efi], format!("FORMAT {root}"))
+        };
+
+        let confirmation_value = s.confirmation.text().to_string();
+        if confirmation_value != confirmation_prefix {
+            status_next.set_text(&format!("Confirmation mismatch. Type exactly: {confirmation_prefix}"));
+            return;
+        }
+
+        let locale = match selected(&s.language).as_str() {
+            "Русский" => "ru_RU.UTF-8",
+            "Қазақша" => "kk_KZ.UTF-8",
+            _ => "en_US.UTF-8",
+        };
+        let keymap = match selected(&s.keyboard).as_str() {
+            "Русский" => "ru",
+            "Қазақша" => "kz",
+            _ => "us",
+        };
+        let timezone = selected(&s.timezone);
+        let desktop = selected(&s.desktop);
+        args.extend([
+            username_value,
+            hostname_value,
+            timezone,
+            desktop,
+            locale.to_string(),
+            keymap.to_string(),
+            confirmation_value,
+        ]);
+
+        status_next.set_text("Authorizing and preparing installation… Do not power off the computer.");
+        next_next.set_sensitive(false);
+        back_next.set_sensitive(false);
+
+        let (tx, rx) = std::sync::mpsc::channel::<Result<String, String>>();
+        let password_for_thread = password_value.clone();
+        std::thread::spawn(move || {
+            let mut command = Command::new("pkexec");
+            command.arg("/usr/local/bin/aether-install-engine").arg(mode);
+            command.args(&args);
+            command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+            let result = (|| -> Result<String, String> {
+                let mut child = command.spawn().map_err(|e| format!("Could not start privileged installer: {e}"))?;
+                if let Some(mut stdin) = child.stdin.take() {
+                    stdin.write_all(password_for_thread.as_bytes()).map_err(|e| e.to_string())?;
+                    stdin.write_all(b"\n").map_err(|e| e.to_string())?;
+                }
+                let output = child.wait_with_output().map_err(|e| e.to_string())?;
+                if output.status.success() {
+                    Ok(String::from_utf8_lossy(&output.stdout).to_string())
+                } else {
+                    let error = String::from_utf8_lossy(&output.stderr).trim().to_string();
+                    Err(if error.is_empty() { "Installer exited with an error.".into() } else { error })
+                }
+            })();
+            let _ = tx.send(result);
+        });
+
+        let stack_done = stack_next.clone();
+        let current_done = current_next.clone();
+        let status_done = status_next.clone();
+        let next_done = next_next.clone();
+        let back_done = back_next.clone();
+        gtk::glib::timeout_add_local(Duration::from_millis(350), move || {
+            match rx.try_recv() {
+                Ok(Ok(message)) => {
+                    status_done.set_text(if message.trim().is_empty() { "Installation completed successfully." } else { message.trim() });
+                    current_done.set(8);
+                    stack_done.set_visible_child_name(PAGES[8]);
+                    next_done.set_sensitive(true);
+                    next_done.set_label("Finish");
+                    back_done.set_sensitive(false);
+                    gtk::glib::ControlFlow::Break
+                }
+                Ok(Err(error)) => {
+                    status_done.set_text(&format!("Installation stopped: {error}"));
+                    next_done.set_sensitive(true);
+                    back_done.set_sensitive(true);
+                    gtk::glib::ControlFlow::Break
+                }
+                Err(std::sync::mpsc::TryRecvError::Empty) => gtk::glib::ControlFlow::Continue,
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                    status_done.set_text("Installer process ended unexpectedly.");
+                    next_done.set_sensitive(true);
+                    back_done.set_sensitive(true);
+                    gtk::glib::ControlFlow::Break
+                }
+            }
+        });
+        s.password.set_text("");
     });
 
-    let app_clone = app.clone();
-    cancel.connect_clicked(move |_| app_clone.quit());
-
     back.set_sensitive(false);
-
     let window = ApplicationWindow::builder()
         .application(app)
         .title("Aether Installer")
-        .default_width(900)
-        .default_height(620)
+        .default_width(920)
+        .default_height(700)
         .resizable(true)
         .child(&root)
         .build();
