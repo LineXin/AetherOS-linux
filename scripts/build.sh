@@ -60,7 +60,7 @@ $SUDO lb clean --purge || true
 rm -rf config auto local
 cp -a "$ROOT/config" "$BUILD_DIR/config"
 mkdir -p "$BUILD_DIR/config/includes.chroot/etc/aetheros"
-grep -vE '^(live-|calamares|gparted|testdisk|debootstrap|arch-install-scripts|squashfs-tools)' \
+grep -vE '^(live-|gparted|testdisk|debootstrap|arch-install-scripts|squashfs-tools)' \
   "$ROOT/config/packages/common.txt" > "$BUILD_DIR/config/includes.chroot/etc/aetheros/packages-base.txt"
 cp -f "$ROOT/config/packages/common.txt" "$BUILD_DIR/config/package-lists/common.list.chroot"
 cp -f "$ROOT/config/packages/${DE}.txt" "$BUILD_DIR/config/package-lists/desktop.list.chroot"
