@@ -1,0 +1,32 @@
+.installer-root {
+  background: #111214;
+  color: #f2f2f2;
+}
+.header, .footer {
+  background: #191a1e;
+}
+.brand {
+  color: #ff7548;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+.muted {
+  color: #9a9ca3;
+}
+.page-heading {
+  color: #ff7548;
+  font-size: 28px;
+  font-weight: 750;
+}
+.page-copy {
+  color: #c7c8cc;
+  font-size: 15px;
+}
+button {
+  padding: 9px 18px;
+  border-radius: 9px;
+}
+button.suggested-action {
+  background: #e65d37;
+  color: white;
+}
