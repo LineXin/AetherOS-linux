@@ -196,7 +196,7 @@ fn build_ui(app: &Application) {
 
     let network = page_box(
         "Internet connection",
-        "A connection is needed to download Debian packages during installation. If the check fails, you may continue to the review screen, but the installation engine will stop before changing disks.",
+        "An internet connection downloads a fresh Debian base. Without internet, the installer can copy the selected desktop from this live ISO, provided that desktop is already included in the image.",
     );
     let network_status = paragraph("Connection has not been checked yet.");
     let check_network = Button::with_label("Check connection");
