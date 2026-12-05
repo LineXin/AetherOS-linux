@@ -244,6 +244,41 @@ fn check_offline_source(desktop: &str) -> Result<(), String> {
     Ok(())
 }
 
+fn copy_live_asset(source: &str) -> Result<(), String> {
+    let source_path = Path::new(source);
+    if !source_path.exists() {
+        return Ok(());
+    }
+    let parent = source_path.parent().ok_or("Invalid AetherOS asset path")?;
+    let relative_parent = parent.strip_prefix("/").map_err(|e| e.to_string())?;
+    let destination = Path::new(TARGET).join(relative_parent);
+    fs::create_dir_all(&destination).map_err(|e| e.to_string())?;
+    run("rsync", &["-aAXH", source, destination.to_str().unwrap_or("")])
+}
+
+fn install_aetheros_assets() -> Result<(), String> {
+    for source in [
+        "/etc/aetheros",
+        "/etc/xdg",
+        "/etc/skel",
+        "/etc/os-release",
+        "/usr/lib/os-release",
+        "/usr/share/aetheros",
+        "/usr/share/backgrounds",
+        "/usr/share/pixmaps",
+        "/usr/share/icons/hicolor",
+        "/usr/local/bin/aetherhub",
+        "/usr/local/bin/aetheros-wallpaper",
+        "/usr/local/bin/aetheros-welcome",
+        "/usr/local/sbin/aetheros-tune",
+        "/usr/local/sbin/aetheros-netinstall",
+        "/usr/local/sbin/aetheros-postinstall",
+    ] {
+        copy_live_asset(source)?;
+    }
+    Ok(())
+}
+
 fn install_system(config: &InstallConfig, efi: &str, root: &str, online: bool) -> Result<(), String> {
     let _mount_guard = MountGuard;
     if config.mode == Mode::Clean {
@@ -271,6 +306,10 @@ fn install_system(config: &InstallConfig, efi: &str, root: &str, online: bool) -
         ])?;
     }
 
+    if online {
+        install_aetheros_assets()?;
+    }
+
     for (source, dest) in [
         ("/dev", "dev"),
         ("/proc", "proc"),
@@ -287,13 +326,6 @@ fn install_system(config: &InstallConfig, efi: &str, root: &str, online: bool) -
     write_file(&root_path.join("etc/fstab"), &format!(
         "UUID={uuid_root} / ext4 defaults,noatime 0 1\nUUID={uuid_efi} /boot/efi vfat umask=0077 0 1\n"
     ))?;
-
-    let desktop_packages = match config.desktop.as_str() {
-        "XFCE" => "xfce4 lightdm lightdm-gtk-greeter network-manager-gnome",
-        "GNOME" => "gnome-core gdm3 nautilus",
-        "i3" => "i3 i3status i3lock rofi lightdm lightdm-gtk-greeter xserver-xorg",
-        _ => return Err("Unsupported desktop environment.".into()),
-    };
 
     let script = format!(r#"#!/bin/bash
 set -euo pipefail
@@ -323,10 +355,21 @@ fi
         timezone=config.timezone,
         locale=config.locale,
         keyboard=config.keyboard,
-        desktop_packages=desktop_packages,
         username=config.username,
         package_stage=if online {
-            format!("apt-get update\napt-get install -y linux-image-amd64 grub-efi-amd64 systemd-sysv systemd sudo network-manager locales keyboard-configuration {desktop_packages}")
+            format!("apt-get update\napt-get install -y linux-image-amd64 grub-efi-amd64 systemd-sysv systemd sudo network-manager locales keyboard-configuration os-prober
+if [ -f /etc/aetheros/packages-base.txt ]; then
+  xargs -r apt-get install -y < /etc/aetheros/packages-base.txt
+else
+  echo 'AetherOS package manifest is missing from the live ISO.' >&2
+  exit 1
+fi
+if [ -f /etc/aetheros/desktop-packages.txt ]; then
+  xargs -r apt-get install -y < /etc/aetheros/desktop-packages.txt
+else
+  echo 'AetherOS desktop package manifest is missing from the live ISO.' >&2
+  exit 1
+fi")
         } else {
             String::from("# Offline mode: reuse the packages already present in the live ISO.")
         },
