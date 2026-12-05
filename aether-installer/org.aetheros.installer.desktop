@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Aether Installer
+Comment=Install AetherOS
+Exec=aether-installer
+Icon=system-software-install
+Terminal=false
+Categories=System;Settings;
+StartupNotify=true
