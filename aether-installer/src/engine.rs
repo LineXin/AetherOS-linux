@@ -322,7 +322,7 @@ fi
         desktop_packages=desktop_packages,
         username=config.username,
         package_stage=if online {
-            format!("apt-get update\napt-get install -y linux-image-amd64 grub-efi-amd64 sudo network-manager locales keyboard-configuration {desktop_packages}")
+            format!("apt-get update\napt-get install -y linux-image-amd64 grub-efi-amd64 systemd-sysv systemd sudo network-manager locales keyboard-configuration {desktop_packages}")
         } else {
             String::from("# Offline mode: reuse the packages already present in the live ISO.")
         },
@@ -370,6 +370,9 @@ pub fn execute(config: InstallConfig) -> Result<(), String> {
     if !online {
         check_offline_source(&config.desktop)?;
         eprintln!("No internet connection. Continuing with the AetherOS live system already on this ISO.");
+    }
+    if Command::new("mountpoint").args(["-q", TARGET]).status().map(|s| s.success()).unwrap_or(false) {
+        return Err("The installer target mountpoint is already in use. Unmount it and retry.".into());
     }
     if !Path::new("/sys/firmware/efi").exists() {
         return Err("This first installer engine supports UEFI systems only. Boot the live USB in UEFI mode.".into());
