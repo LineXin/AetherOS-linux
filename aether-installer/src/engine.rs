@@ -265,6 +265,7 @@ fn install_aetheros_assets() -> Result<(), String> {
         "/etc/gtk-3.0",
         "/etc/gtk-4.0",
         "/etc/gdm3",
+        "/etc/lightdm",
         "/etc/sudoers.d",
         "/etc/default/grub",
         "/etc/os-release",
@@ -357,6 +358,12 @@ if ! id -u {username} >/dev/null 2>&1; then
   useradd -m -s /bin/bash -G sudo {username}
 else
   usermod -aG sudo {username}
+fi
+if [ "{username}" != "aetheros" ] && id -u aetheros >/dev/null 2>&1; then
+  usermod -L aetheros
+fi
+if [ -f /etc/lightdm/lightdm.conf ]; then
+  sed -i '/^[[:space:]]*autologin-user[[:space:]]*=/d' /etc/lightdm/lightdm.conf
 fi
 "#,
         hostname=config.hostname,
