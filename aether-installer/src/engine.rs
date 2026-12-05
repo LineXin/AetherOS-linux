@@ -179,9 +179,8 @@ fn prepare_existing_partitions(root: &str, efi: &str, confirmation: &str) -> Res
     ensure_unmounted(root)?;
     ensure_unmounted(efi)?;
 
-    let efi_type = output("lsblk", &["-dn", "-o", "PARTTYPE", efi])?.to_ascii_lowercase();
     let efi_fs = output("lsblk", &["-dn", "-o", "FSTYPE", efi])?.to_ascii_lowercase();
-    if (!efi_type.contains("c12a7328") && efi_fs != "vfat") || efi_fs != "vfat" {
+    if efi_fs != "vfat" {
         return Err("The selected EFI partition is not identified as an EFI System Partition (FAT32).".into());
     }
 
@@ -360,6 +359,86 @@ fi
 set -euo pipefail
 update-initramfs -u -k all
 grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=AetherOS --recheck
+if command -v os-prober >/dev/null 2>&1; then
+  if ! grep -q '^GRUB_DISABLE_OS_PROBER=false
+systemctl enable NetworkManager
+"#;
+    chroot(TARGET, post)?;
+
+    Ok(())
+}
+
+pub fn execute(config: InstallConfig) -> Result<(), String> {
+    require_root()?;
+    validate_identity(&config)?;
+    let online = internet_available();
+    if !online {
+        check_offline_source(&config.desktop)?;
+        eprintln!("No internet connection. Continuing with the AetherOS live system already on this ISO.");
+    }
+    if Command::new("mountpoint").args(["-q", TARGET]).status().map(|s| s.success()).unwrap_or(false) {
+        return Err("The installer target mountpoint is already in use. Unmount it and retry.".into());
+    }
+    if !Path::new("/sys/firmware/efi").exists() {
+        return Err("This first installer engine supports UEFI systems only. Boot the live USB in UEFI mode.".into());
+    }
+
+    let (efi, root) = match config.mode {
+        Mode::Clean => prepare_clean_disk(&config.disk, &config.confirmation)?,
+        Mode::DualBoot | Mode::Manual => {
+            let root = config.root_partition.as_deref().ok_or("A dedicated Linux root partition is required.")?;
+            let efi = config.efi_partition.as_deref().ok_or("An existing EFI System Partition is required.")?;
+            prepare_existing_partitions(root, efi, &config.confirmation)?
+        }
+    };
+
+    install_system(&config, &efi, &root, online)
+}
+
+pub fn internet_available() -> bool {
+    Command::new("curl")
+        .args(["-fsSI", "--max-time", "5", "https://deb.debian.org/debian/"])
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn device_paths_reject_shell_metacharacters() {
+        assert!(safe_device("/dev/nvme0n1"));
+        assert!(safe_device("/dev/sda"));
+        assert!(!safe_device("/dev/sda;rm"));
+        assert!(!safe_device("/dev/../sda"));
+        assert!(!safe_device("sda"));
+    }
+
+    #[test]
+    fn usernames_are_restricted() {
+        let config = InstallConfig {
+            mode: Mode::Clean,
+            disk: "/dev/sda".into(),
+            root_partition: None,
+            efi_partition: None,
+            username: "Aether;rm".into(),
+            hostname: "aetheros".into(),
+            timezone: "Etc/UTC".into(),
+            desktop: "XFCE".into(),
+            locale: "en_US.UTF-8".into(),
+            keyboard: "us".into(),
+            confirmation: String::new(),
+        };
+        assert!(validate_identity(&config).is_err());
+    }
+}
+ /etc/default/grub; then
+    echo 'GRUB_DISABLE_OS_PROBER=false' >> /etc/default/grub
+  fi
+  os-prober || true
+fi
 update-grub
 systemctl enable NetworkManager
 "#;
