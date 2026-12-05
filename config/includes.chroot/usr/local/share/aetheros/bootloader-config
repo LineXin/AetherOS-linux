@@ -1,0 +1,95 @@
+#!/bin/bash
+# AetherOS replacement for calamares-settings-debian's calamares-bootloader-config.
+#
+# Why: the Debian original computes the target root as
+#     CHROOT=$(mount | grep proc | grep calamares | awk '{print $3}' | sed -e "s#/proc##g")
+# If /proc is not bind-mounted into the target at this point, CHROOT is empty and the
+# next line becomes `chroot "" apt-get -y install grub-pc`, i.e. literally
+#     chroot: cannot change root directory to 'apt-get'
+# followed by a `sed`/`update-grub` against the live system. The install then dies at
+# this module even though everything else already landed on disk.
+#
+# This version finds the target explicitly, mounts what it needs, validates the target,
+# and installs grub non-interactively (grub-pc needs its device preseeding otherwise).
+set -u
+
+say() { echo " * $*"; }
+die() { echo "ERROR: $*" >&2; exit 1; }
+
+echo "Running bootloader-config (AetherOS)..."
+
+TARGET="$(findmnt -rn -o TARGET | grep -E '^/tmp/calamares-root-[^/]+$' | head -n1 || true)"
+if [ -z "$TARGET" ]; then
+    TARGET="$(mount | awk '$3 ~ /\/tmp\/calamares-root-[^\/]+\/proc$/ { sub(/\/proc$/, "", $3); print $3; exit }')"
+fi
+[ -n "$TARGET" ] || die "calamares target root not found (no /tmp/calamares-root-* mount)"
+[ -d "$TARGET" ] || die "target root '$TARGET' is not a directory"
+[ -f "$TARGET/etc/os-release" ] || die "target root '$TARGET' looks empty - netinstall did not finish"
+
+say "target root: $TARGET"
+
+# The target must have these bind mounts for apt/grub inside chroot.
+for mp in dev dev/pts proc sys; do
+    mkdir -p "$TARGET/$mp"
+    if ! mountpoint -q "$TARGET/$mp"; then
+        mount --bind "/$mp" "$TARGET/$mp" || die "cannot bind-mount /$mp into target"
+        say "bind-mounted /$mp"
+    fi
+done
+
+# Full-disk-encryption: secure initramfs permissions, luks tooling.
+if [ "$(mount | grep "$TARGET" | cut -c -16)" = "/dev/mapper/luks" ]; then
+    mkdir -p "$TARGET/etc/initramfs-tools/conf.d"
+    echo "UMASK=0077" > "$TARGET/etc/initramfs-tools/conf.d/initramfs-permissions"
+    DEBIAN_FRONTEND=noninteractive chroot "$TARGET" apt-get -y install cryptsetup-initramfs cryptsetup keyutils \
+        || say "warning: could not install luks helpers"
+fi
+
+# Figure out which disk grub must be written to.
+SOURCE="$(findmnt -rn -o SOURCE --target "$TARGET" 2>/dev/null | head -n1 || true)"
+BOOT_DISK=""
+case "$SOURCE" in
+    /dev/*)
+        parent="$(lsblk -no PKNAME "$SOURCE" 2>/dev/null | head -n1 || true)"
+        [ -n "$parent" ] && BOOT_DISK="/dev/$parent"
+        ;;
+esac
+
+if [ -d /sys/firmware/efi/efivars ]; then
+    say "installing grub-efi (uefi)"
+    DEBIAN_FRONTEND=noninteractive chroot "$TARGET" apt-get -y install grub-efi-amd64 \
+        || die "apt-get install grub-efi-amd64 failed"
+    if mountpoint -q "$TARGET/boot/efi"; then
+        chroot "$TARGET" grub-install --target=x86_64-efi --efi-directory=/boot/efi \
+            --bootloader-id=AetherOS --recheck \
+            || die "grub-install (efi) failed"
+    else
+        say "warning: $TARGET/boot/efi is not mounted, skipping grub-install (efi)"
+    fi
+else
+    say "installing grub-pc (bios)"
+    [ -n "$BOOT_DISK" ] || die "cannot determine boot disk for grub-install (source: '${SOURCE:-unknown}')"
+    say "boot disk: $BOOT_DISK"
+    printf 'grub-pc grub-pc/install_devices multiselect %s\n' "$BOOT_DISK" \
+        | chroot "$TARGET" debconf-set-selections || say "warning: debconf-set-selections failed"
+    DEBIAN_FRONTEND=noninteractive chroot "$TARGET" apt-get -y install grub-pc \
+        || die "apt-get install grub-pc failed"
+    chroot "$TARGET" grub-install --target=i386-pc --recheck --no-floppy "$BOOT_DISK" \
+        || die "grub-install failed on $BOOT_DISK"
+fi
+
+# Re-enable os-prober (Debian ships it commented out).
+if [ -f "$TARGET/etc/default/grub" ]; then
+    if grep -q '^#\?GRUB_DISABLE_OS_PROBER=' "$TARGET/etc/default/grub"; then
+        sed -i 's/^#\?GRUB_DISABLE_OS_PROBER=.*/GRUB_DISABLE_OS_PROBER=false/' "$TARGET/etc/default/grub"
+    else
+        printf '\nGRUB_DISABLE_OS_PROBER=false\n' >> "$TARGET/etc/default/grub"
+    fi
+else
+    say "warning: $TARGET/etc/default/grub is missing"
+fi
+
+chroot "$TARGET" /usr/sbin/update-grub || die "update-grub failed"
+
+say "bootloader configured"
+exit 0
