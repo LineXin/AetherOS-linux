@@ -323,10 +323,13 @@ fn build_ui(app: &Application) {
             let root = s.root_partition.text().to_string();
             let efi = s.efi_partition.text().to_string();
             ("dual", vec![root.clone(), efi], format!("FORMAT {root}"))
-        } else {
+        } else if s.manual.is_active() {
             let root = s.root_partition.text().to_string();
             let efi = s.efi_partition.text().to_string();
             ("manual", vec![root.clone(), efi], format!("FORMAT {root}"))
+        } else {
+            status_next.set_text("Choose an installation mode.");
+            return;
         };
 
         let confirmation_value = s.confirmation.text().to_string();
