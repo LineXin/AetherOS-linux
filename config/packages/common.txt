@@ -90,3 +90,5 @@ keyboard-configuration
 systemd-sysv
 network-manager
 os-prober
+mate-polkit
+mate-polkit-bin
