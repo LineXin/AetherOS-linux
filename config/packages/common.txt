@@ -85,3 +85,7 @@ grub-pc-bin
 grub-efi-amd64-bin
 cracklib-runtime
 wamerican
+locales
+keyboard-configuration
+systemd-sysv
+network-manager
