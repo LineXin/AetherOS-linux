@@ -1,0 +1,25 @@
+#!/bin/sh
+# Install AetherOS's own calamares bootloader helper, overriding the one shipped by
+# calamares-settings-debian. The Debian version resolves the install target with
+#   CHROOT=$(mount | grep proc | grep calamares | awk '{print $3}' | sed -e "s#/proc##g")
+# and when /proc is not bind-mounted into the target at that moment CHROOT is empty, so it
+# runs `chroot "" apt-get -y install grub-pc` -> "chroot: cannot change root directory to
+# 'apt-get'", then touches the live system, and the whole installation aborts with code 125.
+set -eu
+
+SRC=/usr/local/share/aetheros/bootloader-config
+DST=/usr/share/calamares/helpers/calamares-bootloader-config
+
+[ -f "$SRC" ] || { echo "ERROR: $SRC is missing" >&2; exit 1; }
+mkdir -p "$(dirname "$DST")"
+
+# Divert the packaged file so apt upgrades of calamares-settings-debian cannot clobber ours.
+dpkg-divert --local --quiet --add --rename --divert "$DST.debian" "$DST" || true
+install -D -m 0755 "$SRC" "$DST"
+
+# Keep the module timeout in sync with the heavier work (grub install + update-grub).
+if [ -f /etc/calamares/modules/bootloader-config.conf ]; then
+    sed -i 's/^timeout:.*/timeout: 900/' /etc/calamares/modules/bootloader-config.conf || true
+fi
+
+echo "AetherOS bootloader helper installed at $DST"
