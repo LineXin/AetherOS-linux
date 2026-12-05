@@ -89,3 +89,4 @@ locales
 keyboard-configuration
 systemd-sysv
 network-manager
+os-prober
