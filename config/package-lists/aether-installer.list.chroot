@@ -1,0 +1,7 @@
+cargo
+rustc
+pkg-config
+libgtk-4-dev
+libgtk-4-1
+curl
+lsblk
