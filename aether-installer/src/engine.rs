@@ -413,18 +413,23 @@ fi")
     }
     password_input.clear();
 
-    let post = r#"#!/bin/bash
+    let post = r###"#!/bin/bash
 set -euo pipefail
 update-initramfs -u -k all
 grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=AetherOS --recheck
 if command -v os-prober >/dev/null 2>&1; then
-  if ! grep -q '^GRUB_DISABLE_OS_PROBER=false
+  if ! grep -q '^GRUB_DISABLE_OS_PROBER=false$' /etc/default/grub; then
+    echo 'GRUB_DISABLE_OS_PROBER=false' >> /etc/default/grub
+  fi
+  os-prober || true
+fi
+update-grub
 systemctl enable NetworkManager
 if [ -f /etc/sudoers.d/aetherhub ]; then
   chmod 0440 /etc/sudoers.d/aetherhub
   visudo -cf /etc/sudoers.d/aetherhub
 fi
-"#;
+"###;
     chroot(TARGET, post)?;
 
     Ok(())
