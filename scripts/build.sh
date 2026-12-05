@@ -44,6 +44,8 @@ if command -v cargo >/dev/null 2>&1 && [ -f "$ROOT/aether-installer/Cargo.toml" 
   cargo build --release --manifest-path "$ROOT/aether-installer/Cargo.toml"
   install -D -m 0755 "$ROOT/aether-installer/target/release/aether-installer" \
     "$ROOT/config/includes.chroot/usr/local/bin/aether-installer"
+  install -D -m 0755 "$ROOT/aether-installer/target/release/aether-install-engine" \
+    "$ROOT/config/includes.chroot/usr/local/bin/aether-install-engine"
   install -D -m 0644 "$ROOT/aether-installer/org.aetheros.installer.desktop" \
     "$ROOT/config/includes.chroot/usr/share/applications/org.aetheros.installer.desktop"
 fi
@@ -58,10 +60,11 @@ $SUDO lb clean --purge || true
 rm -rf config auto local
 cp -a "$ROOT/config" "$BUILD_DIR/config"
 mkdir -p "$BUILD_DIR/config/includes.chroot/etc/aetheros"
-grep -vE '^(live-|calamares|gparted|testdisk|debootstrap|arch-install-scripts|squashfs-tools)' \
+grep -vE '^(live-|gparted|testdisk|debootstrap|arch-install-scripts|squashfs-tools)' \
   "$ROOT/config/packages/common.txt" > "$BUILD_DIR/config/includes.chroot/etc/aetheros/packages-base.txt"
 cp -f "$ROOT/config/packages/common.txt" "$BUILD_DIR/config/package-lists/common.list.chroot"
 cp -f "$ROOT/config/packages/${DE}.txt" "$BUILD_DIR/config/package-lists/desktop.list.chroot"
+cp -f "$ROOT/config/packages/${DE}.txt" "$BUILD_DIR/config/includes.chroot/etc/aetheros/desktop-packages.txt"
 
 export MKSQUASHFS_OPTIONS="-b 1M -processors $(nproc)"
 

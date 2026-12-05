@@ -1,0 +1,49 @@
+name: Aether Installer CI
+
+on:
+  push:
+    branches:
+      - feature/aether-installer-engine
+    paths:
+      - "aether-installer/**"
+      - "config/hooks/live/0100-aetheros-branding.hook.chroot"
+      - "scripts/build.sh"
+      - "config/packages/common.txt"
+      - ".github/workflows/aether-installer-ci.yml"
+  pull_request:
+    paths:
+      - "aether-installer/**"
+      - "config/hooks/live/0100-aetheros-branding.hook.chroot"
+      - "scripts/build.sh"
+      - "config/packages/common.txt"
+
+permissions:
+  contents: read
+
+jobs:
+  compile-and-test:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install GTK4 build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libgtk-4-dev
+
+      - name: Check Rust targets
+        run: cargo check --manifest-path aether-installer/Cargo.toml --all-targets
+
+      - name: Run installer engine tests
+        run: cargo test --manifest-path aether-installer/Cargo.toml --bin aether-install-engine
+
+      - name: Validate branding hook syntax
+        run: sh -n config/hooks/live/0100-aetheros-branding.hook.chroot
+
+      - name: Ensure Calamares is no longer required by branding
+        run: |
+          if grep -qi calamares config/hooks/live/0100-aetheros-branding.hook.chroot; then
+            echo "Obsolete Calamares reference found in branding hook"
+            exit 1
+          fi

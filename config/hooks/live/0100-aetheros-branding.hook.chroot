@@ -39,35 +39,27 @@ fi
 # Remove Debian emblem/logo SVGs so PNG replacements are picked up by GNOME Settings
 find /usr/share/icons /usr/share/pixmaps -type f \( -name 'emblem-debian*' -o -name 'debian-logo*' \) -delete 2>/dev/null || true
 
-# Render AetherOS PNG logo for Calamares branding, icon theme, and replace Debian assets
+# Render AetherOS logo assets for the desktop and application icon theme.
 if command -v python3 >/dev/null 2>&1; then
     python3 - <<'PY' || true
 import os
 import gi
 gi.require_version("GdkPixbuf", "2.0")
 from gi.repository import GdkPixbuf
+
 src = "/usr/share/aetheros/branding/logowithoutbg.png"
-if os.path.isdir("/etc/calamares/branding/aetheros"):
-    for name, size in [("logo.png", 128), ("icon.png", 64), ("welcome.png", 256)]:
-        pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(src, size, size, True)
-        pb.savev(f"/etc/calamares/branding/aetheros/{name}", "png", [], [])
-for size in [48, 64, 128, 256]:
-    d = f"/usr/share/icons/hicolor/{size}x{size}/apps"
-    os.makedirs(d, exist_ok=True)
-    pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(src, size, size, True)
-    pb.savev(f"{d}/aetheros.png", "png", [], [])
-    pb.savev(f"{d}/distributor-logo.png", "png", [], [])
-    em = f"/usr/share/icons/hicolor/{size}x{size}/emblems"
-    os.makedirs(em, exist_ok=True)
-    pb.savev(f"{em}/emblem-debian.png", "png", [], [])
-    pb.savev(f"{em}/emblem-debian-symbolic.png", "png", [], [])
-pb128 = GdkPixbuf.Pixbuf.new_from_file_at_scale(src, 128, 128, True)
-pb128.savev("/usr/share/pixmaps/aetheros.png", "png", [], [])
-pb128.savev("/usr/share/pixmaps/install-debian.png", "png", [], [])
-pb128.savev("/usr/share/pixmaps/debian-logo.png", "png", [], [])
-if os.path.isdir("/usr/share/plymouth/themes/aetheros"):
-    pb192 = GdkPixbuf.Pixbuf.new_from_file_at_scale(src, 192, 192, True)
-    pb192.savev("/usr/share/plymouth/themes/aetheros/logo.png", "png", [], [])
+if os.path.isfile(src):
+    for size in [48, 64, 128, 256]:
+        apps = f"/usr/share/icons/hicolor/{size}x{size}/apps"
+        os.makedirs(apps, exist_ok=True)
+        pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(src, size, size, True)
+        pixbuf.savev(f"{apps}/aetheros.png", "png", [], [])
+        pixbuf.savev(f"{apps}/distributor-logo.png", "png", [], [])
+    pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(src, 128, 128, True)
+    pixbuf.savev("/usr/share/pixmaps/aetheros.png", "png", [], [])
+    if os.path.isdir("/usr/share/plymouth/themes/aetheros"):
+        pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(src, 192, 192, True)
+        pixbuf.savev("/usr/share/plymouth/themes/aetheros/logo.png", "png", [], [])
 PY
 fi
 
@@ -88,9 +80,6 @@ if command -v gtk-update-icon-cache >/dev/null 2>&1; then
 fi
 
 rm -f /usr/share/applications/install-debian.desktop \
-      /usr/share/applications/calamares-install-debian.desktop \
-      /etc/xdg/autostart/calamares-desktop-icon.desktop \
-      /usr/share/glib-2.0/schemas/96_calamares-settings-debian.gschema.override \
       /usr/share/pixmaps/aetheros-gdm-logo.png
 
 if command -v glib-compile-schemas >/dev/null 2>&1 && [ -d /usr/share/glib-2.0/schemas ]; then
@@ -100,69 +89,10 @@ if command -v gtk-update-icon-cache >/dev/null 2>&1; then
     gtk-update-icon-cache -f /usr/share/icons/hicolor || true
 fi
 
-if [ -f /etc/calamares/settings.conf ]; then
-    sed -i 's/^branding:.*/branding: aetheros/' /etc/calamares/settings.conf
-    if ! grep -q '^  - packagechooser$' /etc/calamares/settings.conf; then
-        sed -i 's/^  - summary$/  - packagechooser\n  - summary/' /etc/calamares/settings.conf
-    fi
-    if command -v python3 >/dev/null 2>&1; then
-        python3 - <<'PY'
-import re
-
-p = "/etc/calamares/settings.conf"
-text = open(p, "r", encoding="utf-8").read()
-
-# Ensure instances for aetheros_netinstall and aetheros_cleanup
-net_inst = "- id: aetheros_netinstall\n  module: shellprocess\n  config: shellprocess_aetheros_netinstall.conf\n"
-cln_inst = "- id: aetheros_cleanup\n  module: shellprocess\n  config: shellprocess_aetheros_cleanup.conf\n"
-
-if "instances:" not in text:
-    text += "\ninstances:\n"
-if "aetheros_netinstall" not in text:
-    text = text.replace("instances:\n", "instances:\n" + net_inst, 1)
-if "aetheros_cleanup" not in text:
-    text = text.replace("instances:\n", "instances:\n" + cln_inst, 1)
-
-# Replace unpackfs with shellprocess@aetheros_netinstall and drop live media steps
-text = re.sub(r"^  - unpackfs\n", "  - shellprocess@aetheros_netinstall\n", text, flags=re.MULTILINE)
-if "  - shellprocess@aetheros_netinstall\n" not in text:
-    text = re.sub(r"^(  - mount\n)", r"\1  - shellprocess@aetheros_netinstall\n", text, count=1, flags=re.MULTILINE)
-text = re.sub(r"^  - sources-media(?:-unmount)?\n", "", text, flags=re.MULTILINE)
-
-# Ensure packages runs before users and displaymanager
-if "  - packages\n" in text and "  - users\n" in text:
-    text = re.sub(r"^  - packages\n", "", text, flags=re.MULTILINE)
-    text = text.replace("  - users\n", "  - packages\n  - users\n", 1)
-
-# Ensure shellprocess@aetheros_cleanup runs right before umount (or finished)
-if "  - shellprocess@aetheros_cleanup\n" not in text:
-    if "  - umount\n" in text:
-        text = text.replace("  - umount\n", "  - shellprocess@aetheros_cleanup\n  - umount\n", 1)
-    elif "  - finished\n" in text:
-        text = text.replace("  - finished\n", "  - shellprocess@aetheros_cleanup\n  - finished\n", 1)
-
-open(p, "w", encoding="utf-8").write(text)
-PY
-    fi
-else
-    echo "ERROR: /etc/calamares/settings.conf is missing!" >&2
-    exit 1
-fi
-if [ -f /etc/calamares/modules/users.conf ]; then
-    sed -i '/libpwquality:/,$d' /etc/calamares/modules/users.conf
-fi
-# Configure Calamares packages module to install selected DE via apt from Debian mirrors
-if [ -d /etc/calamares/modules ]; then
-    cat > /etc/calamares/modules/packages.conf <<'EOF'
-backend: apt
-update_db: true
-EOF
-fi
-command -v calamares >/dev/null 2>&1 || { echo "ERROR: calamares binary is missing!" >&2; exit 1; }
-for bin in /usr/local/sbin/aetheros-tune /usr/local/sbin/aetheros-netinstall /usr/local/sbin/aetheros-postinstall /usr/local/bin/aetherhub /usr/local/bin/aetheros-wallpaper /usr/local/bin/aetheros-welcome; do
+for bin in /usr/local/sbin/aetheros-tune /usr/local/sbin/aetheros-netinstall /usr/local/sbin/aetheros-postinstall /usr/local/bin/aetherhub /usr/local/bin/aetheros-wallpaper /usr/local/bin/aetheros-welcome /usr/local/bin/aether-installer; do
     [ -f "$bin" ] && chmod 0755 "$bin"
 done
-chown -R root:root /etc/sudoers.d /etc/calamares /etc/dconf /etc/gtk-3.0 /etc/gtk-4.0 /etc/gdm3 /etc/xdg /etc/aetheros /usr/local /usr/share/aetheros 2>/dev/null || true
+chown -R root:root /etc/sudoers.d /etc/dconf /etc/gtk-3.0 /etc/gtk-4.0 /etc/gdm3 /etc/xdg /etc/aetheros /usr/local /usr/share/aetheros 2>/dev/null || true
 chmod 0755 /etc/sudoers.d
 chmod 0440 /etc/sudoers.d/* 2>/dev/null || true
 visudo -cf /etc/sudoers.d/aetherhub
