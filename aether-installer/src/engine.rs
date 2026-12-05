@@ -181,7 +181,7 @@ fn prepare_existing_partitions(root: &str, efi: &str, confirmation: &str) -> Res
 
     let efi_type = output("lsblk", &["-dn", "-o", "PARTTYPE", efi])?.to_ascii_lowercase();
     let efi_fs = output("lsblk", &["-dn", "-o", "FSTYPE", efi])?.to_ascii_lowercase();
-    if !efi_type.contains("c12a7328") && efi_fs != "vfat" {
+    if (!efi_type.contains("c12a7328") && efi_fs != "vfat") || efi_fs != "vfat" {
         return Err("The selected EFI partition is not identified as an EFI System Partition (FAT32).".into());
     }
 
@@ -337,9 +337,9 @@ fi
     // Read the password from stdin so it never appears in process arguments or logs.
     eprint!("Set a password for {}: ", config.username);
     io::stderr().flush().map_err(|e| e.to_string())?;
-    let mut password = String::new();
-    io::stdin().read_line(&mut password).map_err(|e| e.to_string())?;
-    let password = password.trim_end_matches(['\r', '\n']);
+    let mut password_input = String::new();
+    io::stdin().read_line(&mut password_input).map_err(|e| e.to_string())?;
+    let password = password_input.trim_end_matches(|c| c == '\r' || c == '\n').to_string();
     if password.len() < 10 || password.contains(':') || password.contains('\n') || password.contains('\r') {
         return Err("Password must be at least 10 characters and must not contain a colon.".into());
     }
@@ -354,7 +354,7 @@ fi
     if !child.wait().map_err(|e| e.to_string())?.success() {
         return Err("Could not set the new user's password.".into());
     }
-    password.clear();
+    password_input.clear();
 
     let post = r#"#!/bin/bash
 set -euo pipefail
