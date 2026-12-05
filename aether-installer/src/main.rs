@@ -50,41 +50,32 @@ fn add_combo(page: &GtkBox, title: &str, values: &[&str]) {
     page.append(&combo);
 }
 
-fn disks_text() -> String {
+fn detected_disks() -> Vec<String> {
     let output = Command::new("lsblk")
-        .args(["-J", "-o", "NAME,SIZE,TYPE,MODEL,FSTYPE,MOUNTPOINTS"])
+        .args(["-J", "-o", "NAME,SIZE,TYPE,MODEL"])
         .output();
 
-    let Ok(output) = output else {
-        return "Could not run lsblk. Disk discovery is unavailable.".to_string();
-    };
-    if !output.status.success() {
-        return "Could not read block-device information.".to_string();
-    }
+    let Ok(output) = output else { return Vec::new(); };
+    if !output.status.success() { return Vec::new(); }
 
     let Ok(json) = serde_json::from_slice::<serde_json::Value>(&output.stdout) else {
-        return "Could not parse block-device information.".to_string();
+        return Vec::new();
     };
 
-    let mut lines = Vec::new();
-    if let Some(devices) = json.get("blockdevices").and_then(|v| v.as_array()) {
-        for device in devices {
-            let kind = device.get("type").and_then(|v| v.as_str()).unwrap_or("");
-            if kind != "disk" {
-                continue;
-            }
-            let name = device.get("name").and_then(|v| v.as_str()).unwrap_or("unknown");
-            let size = device.get("size").and_then(|v| v.as_str()).unwrap_or("unknown size");
-            let model = device.get("model").and_then(|v| v.as_str()).unwrap_or("").trim();
-            lines.push(format!("/dev/{name} — {size} — {model}"));
-        }
-    }
-
-    if lines.is_empty() {
-        "No physical disks were detected. Connect a disk and refresh the live session.".to_string()
-    } else {
-        lines.join("\n")
-    }
+    json.get("blockdevices")
+        .and_then(|value| value.as_array())
+        .map(|devices| {
+            devices.iter()
+                .filter(|device| device.get("type").and_then(|v| v.as_str()) == Some("disk"))
+                .map(|device| {
+                    let name = device.get("name").and_then(|v| v.as_str()).unwrap_or("unknown");
+                    let size = device.get("size").and_then(|v| v.as_str()).unwrap_or("unknown size");
+                    let model = device.get("model").and_then(|v| v.as_str()).unwrap_or("").trim();
+                    format!("/dev/{name} — {size} — {model}")
+                })
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 fn build_pages(stack: &Stack) {
@@ -119,11 +110,33 @@ fn build_pages(stack: &Stack) {
 
     let disk = page_box(
         "Choose an installation target",
-        "Detected disks are listed below. Selecting a disk does not modify it in this preview build.",
+        "Select a detected drive and an installation mode. This preview only reads disk information.",
     );
-    disk.append(&paragraph(&disks_text()));
-    disk.append(&paragraph("Installation modes: Guided clean install • Install alongside another OS (dual boot) • Manual partitioning"));
-    disk.append(&paragraph("Disk writing is not enabled in this preview. No partitions will be formatted or changed."));
+    let disk_picker = ComboBoxText::new();
+    let available_disks = detected_disks();
+    if available_disks.is_empty() {
+        disk_picker.append_text("No disks detected");
+        disk_picker.set_sensitive(false);
+    } else {
+        for device in &available_disks {
+            disk_picker.append_text(device);
+        }
+        disk_picker.set_active(Some(0));
+    }
+    disk.append(&paragraph("Target disk"));
+    disk.append(&disk_picker);
+
+    disk.append(&paragraph("Installation mode"));
+    let clean = gtk::CheckButton::with_label("Clean installation (erase selected disk)");
+    clean.set_active(true);
+    let dual = gtk::CheckButton::with_label("Install alongside another operating system (dual boot)");
+    dual.set_group(Some(&clean));
+    let manual = gtk::CheckButton::with_label("Manual partitioning");
+    manual.set_group(Some(&clean));
+    disk.append(&clean);
+    disk.append(&dual);
+    disk.append(&manual);
+    disk.append(&paragraph("Disk writing is disabled in this preview. These choices are not applied and no partitions will be changed."));
     stack.add_named(&disk, Some(PAGES[4].0));
 
     let about = page_box(
