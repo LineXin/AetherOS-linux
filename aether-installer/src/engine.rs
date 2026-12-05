@@ -1,5 +1,5 @@
 use std::fs;
-use std::io::{self, Read, Write};
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -99,7 +99,7 @@ fn require_root() -> Result<(), String> {
 }
 
 // Kept as a tiny FFI call so the engine does not need another Rust dependency.
-unsafe extern "C" {
+extern "C" {
     fn getuid() -> u32;
 }
 fn libc_getuid() -> u32 {
@@ -146,6 +146,10 @@ fn prepare_clean_disk(disk: &str, confirmation: &str) -> Result<(String, String)
         return Err("The selected target must be a whole disk, not a partition.".into());
     }
     ensure_unmounted(disk)?;
+    let bytes = output("lsblk", &["-bnd", "-o", "SIZE", disk])?.parse::<u64>().unwrap_or(0);
+    if bytes < 16 * 1024 * 1024 * 1024 {
+        return Err("The selected disk is smaller than the 16 GiB minimum.".into());
+    }
 
     eprintln!("WARNING: partition table and all data on {disk} will be erased.");
     run("parted", &["-s", disk, "mklabel", "gpt"])?;
@@ -206,7 +210,18 @@ fn chroot(target: &str, script: &str) -> Result<(), String> {
     Ok(())
 }
 
+struct MountGuard;
+impl Drop for MountGuard {
+    fn drop(&mut self) {
+        for mount in ["run", "sys", "proc", "dev", "boot/efi", ""] {
+            let path = if mount.is_empty() { TARGET.to_string() } else { format!("{TARGET}/{mount}") };
+            let _ = Command::new("umount").args(["-R", &path]).status();
+        }
+    }
+}
+
 fn install_system(config: &InstallConfig, efi: &str, root: &str) -> Result<(), String> {
+    let _mount_guard = MountGuard;
     if config.mode == Mode::Clean {
         run("mkfs.fat", &["-F", "32", efi])?;
     }
@@ -306,11 +321,6 @@ systemctl enable NetworkManager
 "#;
     chroot(TARGET, post)?;
 
-    // Unmount in reverse order after a successful install.
-    for mount in ["run", "sys", "proc", "dev", "boot/efi", ""] {
-        let path = if mount.is_empty() { TARGET.to_string() } else { format!("{TARGET}/{mount}") };
-        let _ = Command::new("umount").args(["-R", &path]).status();
-    }
     Ok(())
 }
 
