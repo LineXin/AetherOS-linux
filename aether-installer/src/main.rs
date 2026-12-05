@@ -92,6 +92,7 @@ fn build_pages(stack: &Stack) {
     );
     add_combo(&region, "Language", &["English (US)", "Русский", "Қазақша"]);
     add_combo(&region, "Time zone", &["Asia/Almaty", "Asia/Qostanay", "Etc/UTC"]);
+    add_combo(&region, "Clock format", &["24-hour", "12-hour"]);
     stack.add_named(&region, Some(PAGES[1].0));
 
     let keyboard = page_box(
