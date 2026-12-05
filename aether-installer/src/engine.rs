@@ -185,6 +185,11 @@ fn prepare_existing_partitions(root: &str, efi: &str, confirmation: &str) -> Res
         return Err("The selected EFI partition is not identified as an EFI System Partition (FAT32).".into());
     }
 
+    let root_parent = output("lsblk", &["-dn", "-o", "PKNAME", root])?;
+    let efi_parent = output("lsblk", &["-dn", "-o", "PKNAME", efi])?;
+    if root_parent.is_empty() || root_parent != efi_parent {
+        return Err("The root and EFI partitions must belong to the same physical disk.".into());
+    }
     let root_fs = output("lsblk", &["-dn", "-o", "FSTYPE", root])?.to_ascii_lowercase();
     if ["ntfs", "vfat", "fat", "exfat", "swap"].contains(&root_fs.as_str()) {
         return Err("The selected root partition has a Windows, EFI, or swap filesystem. Choose a dedicated Linux root partition.".into());
