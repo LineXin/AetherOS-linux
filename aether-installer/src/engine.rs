@@ -1,0 +1,371 @@
+use std::fs;
+use std::io::{self, Read, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+const TARGET: &str = "/mnt/aetheros-target";
+const SUITE: &str = "trixie";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mode {
+    Clean,
+    DualBoot,
+    Manual,
+}
+
+#[derive(Debug, Clone)]
+pub struct InstallConfig {
+    pub mode: Mode,
+    pub disk: String,
+    pub root_partition: Option<String>,
+    pub efi_partition: Option<String>,
+    pub username: String,
+    pub hostname: String,
+    pub timezone: String,
+    pub desktop: String,
+    pub locale: String,
+    pub keyboard: String,
+    pub confirmation: String,
+}
+
+fn run(program: &str, args: &[&str]) -> Result<(), String> {
+    let status = Command::new(program)
+        .args(args)
+        .status()
+        .map_err(|e| format!("Could not start {program}: {e}"))?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(format!("{program} exited with status {status}"))
+    }
+}
+
+fn output(program: &str, args: &[&str]) -> Result<String, String> {
+    let result = Command::new(program)
+        .args(args)
+        .output()
+        .map_err(|e| format!("Could not start {program}: {e}"))?;
+    if !result.status.success() {
+        return Err(format!("{program} failed: {}", String::from_utf8_lossy(&result.stderr)));
+    }
+    Ok(String::from_utf8_lossy(&result.stdout).trim().to_string())
+}
+
+fn safe_device(value: &str) -> bool {
+    value.starts_with("/dev/")
+        && value.len() > 5
+        && value.chars().all(|c| c.is_ascii_alphanumeric() || c == '/' || c == '_' || c == '-' || c == '.')
+        && !value.contains("..")
+}
+
+fn validate_identity(config: &InstallConfig) -> Result<(), String> {
+    let user_ok = !config.username.is_empty()
+        && config.username.len() <= 32
+        && config.username.as_bytes()[0].is_ascii_lowercase()
+        && config.username.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_' || c == b'-');
+    if !user_ok {
+        return Err("Username must start with a lowercase letter and contain only lowercase letters, digits, _ or -.".into());
+    }
+
+    let host_ok = !config.hostname.is_empty()
+        && config.hostname.len() <= 63
+        && config.hostname.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
+        && config.hostname.as_bytes()[0].is_ascii_alphanumeric()
+        && config.hostname.as_bytes()[config.hostname.len() - 1].is_ascii_alphanumeric();
+    if !host_ok {
+        return Err("Hostname must contain lowercase letters, digits and hyphens.".into());
+    }
+
+    if !["XFCE", "GNOME", "i3"].contains(&config.desktop.as_str()) {
+        return Err("Unsupported desktop selection.".into());
+    }
+    if !["en_US.UTF-8", "ru_RU.UTF-8", "kk_KZ.UTF-8"].contains(&config.locale.as_str()) {
+        return Err("Unsupported locale selection.".into());
+    }
+    if !["us", "ru", "kz"].contains(&config.keyboard.as_str()) {
+        return Err("Unsupported keyboard layout.".into());
+    }
+    if !Path::new("/usr/share/zoneinfo").join(&config.timezone).is_file() {
+        return Err("Selected time zone does not exist in /usr/share/zoneinfo.".into());
+    }
+    Ok(())
+}
+
+fn require_root() -> Result<(), String> {
+    if unsafe { libc_getuid() } != 0 {
+        return Err("The installation engine must be run as root through the system authorization dialog.".into());
+    }
+    Ok(())
+}
+
+// Kept as a tiny FFI call so the engine does not need another Rust dependency.
+unsafe extern "C" {
+    fn getuid() -> u32;
+}
+fn libc_getuid() -> u32 {
+    unsafe { getuid() }
+}
+
+fn is_partition(device: &str) -> Result<bool, String> {
+    if !safe_device(device) {
+        return Ok(false);
+    }
+    Ok(output("lsblk", &["-dn", "-o", "TYPE", device])? == "part")
+}
+
+fn ensure_unmounted(device: &str) -> Result<(), String> {
+    let mounts = output("lsblk", &["-nrpo", "MOUNTPOINT", device])?;
+    if mounts.lines().any(|line| !line.trim().is_empty()) {
+        return Err(format!("{device} has mounted filesystems. Close applications using it and unmount it before continuing."));
+    }
+    Ok(())
+}
+
+fn child_partitions(disk: &str) -> Result<Vec<String>, String> {
+    let text = output("lsblk", &["-lnpo", "NAME,TYPE", disk])?;
+    let mut result = Vec::new();
+    for line in text.lines().skip(1) {
+        let mut fields = line.split_whitespace();
+        let name = fields.next().unwrap_or("");
+        let kind = fields.next().unwrap_or("");
+        if kind == "part" {
+            result.push(name.to_string());
+        }
+    }
+    Ok(result)
+}
+
+fn prepare_clean_disk(disk: &str, confirmation: &str) -> Result<(String, String), String> {
+    if !safe_device(disk) {
+        return Err("Invalid disk path.".into());
+    }
+    if confirmation != format!("ERASE {disk}") {
+        return Err(format!("Confirmation did not match. Type exactly: ERASE {disk}"));
+    }
+    if output("lsblk", &["-dn", "-o", "TYPE", disk])? != "disk" {
+        return Err("The selected target must be a whole disk, not a partition.".into());
+    }
+    ensure_unmounted(disk)?;
+
+    eprintln!("WARNING: partition table and all data on {disk} will be erased.");
+    run("parted", &["-s", disk, "mklabel", "gpt"])?;
+    run("parted", &["-s", disk, "mkpart", "ESP", "fat32", "1MiB", "513MiB"])?;
+    run("parted", &["-s", disk, "set", "1", "esp", "on"])?;
+    run("parted", &["-s", disk, "mkpart", "AetherOS", "ext4", "513MiB", "100%"])?;
+    run("partprobe", &[disk])?;
+    run("udevadm", &["settle"])?;
+
+    let partitions = child_partitions(disk)?;
+    if partitions.len() < 2 {
+        return Err("Partitioning did not create the expected EFI and root partitions.".into());
+    }
+    Ok((partitions[0].clone(), partitions[1].clone()))
+}
+
+fn prepare_existing_partitions(root: &str, efi: &str, confirmation: &str) -> Result<(String, String), String> {
+    if !safe_device(root) || !safe_device(efi) || root == efi {
+        return Err("Select two different valid partition paths.".into());
+    }
+    if !is_partition(root)? || !is_partition(efi)? {
+        return Err("Root and EFI targets must both be existing partitions.".into());
+    }
+    if confirmation != format!("FORMAT {root}") {
+        return Err(format!("Confirmation did not match. Type exactly: FORMAT {root}"));
+    }
+    ensure_unmounted(root)?;
+    ensure_unmounted(efi)?;
+
+    let efi_type = output("lsblk", &["-dn", "-o", "PARTTYPE", efi])?.to_ascii_lowercase();
+    let efi_fs = output("lsblk", &["-dn", "-o", "FSTYPE", efi])?.to_ascii_lowercase();
+    if !efi_type.contains("c12a7328") && efi_fs != "vfat" {
+        return Err("The selected EFI partition is not identified as an EFI System Partition (FAT32).".into());
+    }
+
+    let root_fs = output("lsblk", &["-dn", "-o", "FSTYPE", root])?.to_ascii_lowercase();
+    if ["ntfs", "vfat", "fat", "exfat", "swap"].contains(&root_fs.as_str()) {
+        return Err("The selected root partition has a Windows, EFI, or swap filesystem. Choose a dedicated Linux root partition.".into());
+    }
+
+    // Reformat only the explicitly confirmed Linux root partition; the EFI partition is preserved.
+    Ok((efi.to_string(), root.to_string()))
+}
+
+fn write_file(path: &Path, contents: &str) -> Result<(), String> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    fs::write(path, contents).map_err(|e| format!("Could not write {}: {e}", path.display()))
+}
+
+fn chroot(target: &str, script: &str) -> Result<(), String> {
+    let script_path = Path::new(target).join("tmp/aetheros-configure.sh");
+    write_file(&script_path, script)?;
+    run("chmod", &["0700", script_path.to_str().unwrap_or("")])?;
+    run("chroot", &[target, "/bin/bash", "/tmp/aetheros-configure.sh"])?;
+    fs::remove_file(script_path).ok();
+    Ok(())
+}
+
+fn install_system(config: &InstallConfig, efi: &str, root: &str) -> Result<(), String> {
+    run("mkfs.ext4", &["-F", root])?;
+    let root_path = PathBuf::from(TARGET);
+    fs::create_dir_all(&root_path).map_err(|e| e.to_string())?;
+    run("mount", &[root, TARGET])?;
+    fs::create_dir_all(root_path.join("boot/efi")).map_err(|e| e.to_string())?;
+    run("mount", &[efi, root_path.join("boot/efi").to_str().unwrap_or("")])?;
+
+    // debootstrap is the network-dependent base-system stage. Offline installs stop here with
+    // a clear error instead of silently claiming success or producing a broken installation.
+    run("debootstrap", &["--arch=amd64", SUITE, TARGET, "https://deb.debian.org/debian"])?;
+
+    for (source, dest) in [
+        ("/dev", "dev"),
+        ("/proc", "proc"),
+        ("/sys", "sys"),
+        ("/run", "run"),
+    ] {
+        fs::create_dir_all(root_path.join(dest)).map_err(|e| e.to_string())?;
+        run("mount", &["--rbind", source, root_path.join(dest).to_str().unwrap_or("")])?;
+        run("mount", &["--make-rslave", root_path.join(dest).to_str().unwrap_or("")])?;
+    }
+
+    let uuid_root = output("blkid", &["-s", "UUID", "-o", "value", root])?;
+    let uuid_efi = output("blkid", &["-s", "UUID", "-o", "value", efi])?;
+    write_file(&root_path.join("etc/fstab"), &format!(
+        "UUID={uuid_root} / ext4 defaults,noatime 0 1\nUUID={uuid_efi} /boot/efi vfat umask=0077 0 1\n"
+    ))?;
+
+    let desktop_packages = match config.desktop.as_str() {
+        "XFCE" => "xfce4 lightdm lightdm-gtk-greeter network-manager-gnome",
+        "GNOME" => "gnome-core gdm3 nautilus",
+        "i3" => "i3 i3status i3lock rofi lightdm lightdm-gtk-greeter xserver-xorg",
+        _ => return Err("Unsupported desktop environment.".into()),
+    };
+
+    let script = format!(r#"#!/bin/bash
+set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
+echo 'aetheros' > /etc/hostname
+cat > /etc/hosts <<'EOF'
+127.0.0.1 localhost
+127.0.1.1 {hostname}
+::1 localhost ip6-localhost ip6-loopback
+EOF
+ln -sf /usr/share/zoneinfo/{timezone} /etc/localtime
+echo '{locale} UTF-8' >> /etc/locale.gen
+locale-gen
+update-locale LANG={locale}
+echo 'XKBMODEL="pc105"' > /etc/default/keyboard
+echo 'XKBLAYOUT="{keyboard}"' >> /etc/default/keyboard
+echo 'XKBVARIANT=""' >> /etc/default/keyboard
+echo 'XKBOPTIONS=""' >> /etc/default/keyboard
+apt-get update
+apt-get install -y linux-image-amd64 grub-efi-amd64 sudo network-manager locales keyboard-configuration {desktop_packages}
+useradd -m -s /bin/bash -G sudo {username}
+"#,
+        hostname=config.hostname,
+        timezone=config.timezone,
+        locale=config.locale,
+        keyboard=config.keyboard,
+        desktop_packages=desktop_packages,
+        username=config.username,
+    );
+    chroot(TARGET, &script)?;
+
+    // Read the password from stdin so it never appears in process arguments or logs.
+    eprint!("Set a password for {}: ", config.username);
+    io::stderr().flush().map_err(|e| e.to_string())?;
+    let mut password = String::new();
+    io::stdin().read_line(&mut password).map_err(|e| e.to_string())?;
+    let password = password.trim_end_matches(['\r', '\n']);
+    if password.len() < 10 || password.contains(':') || password.contains('\n') || password.contains('\r') {
+        return Err("Password must be at least 10 characters and must not contain a colon.".into());
+    }
+    let mut child = Command::new("chroot")
+        .args([TARGET, "chpasswd"])
+        .stdin(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("Could not set account password: {e}"))?;
+    child.stdin.take().ok_or("Could not open password input")?
+        .write_all(format!("{}:{}\n", config.username, password).as_bytes())
+        .map_err(|e| e.to_string())?;
+    if !child.wait().map_err(|e| e.to_string())?.success() {
+        return Err("Could not set the new user's password.".into());
+    }
+    password.clear();
+
+    let post = r#"#!/bin/bash
+set -euo pipefail
+update-initramfs -u -k all
+grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=AetherOS --recheck
+update-grub
+systemctl enable NetworkManager
+"#;
+    chroot(TARGET, post)?;
+
+    // Unmount in reverse order after a successful install.
+    for mount in ["run", "sys", "proc", "dev", "boot/efi", ""] {
+        let path = if mount.is_empty() { TARGET.to_string() } else { format!("{TARGET}/{mount}") };
+        let _ = Command::new("umount").args(["-R", &path]).status();
+    }
+    Ok(())
+}
+
+pub fn execute(config: InstallConfig) -> Result<(), String> {
+    require_root()?;
+    validate_identity(&config)?;
+    if !Path::new("/sys/firmware/efi").exists() {
+        return Err("This first installer engine supports UEFI systems only. Boot the live USB in UEFI mode.".into());
+    }
+
+    let (efi, root) = match config.mode {
+        Mode::Clean => prepare_clean_disk(&config.disk, &config.confirmation)?,
+        Mode::DualBoot | Mode::Manual => {
+            let root = config.root_partition.as_deref().ok_or("A dedicated Linux root partition is required.")?;
+            let efi = config.efi_partition.as_deref().ok_or("An existing EFI System Partition is required.")?;
+            prepare_existing_partitions(root, efi, &config.confirmation)?
+        }
+    };
+
+    install_system(&config, &efi, &root)
+}
+
+pub fn internet_available() -> bool {
+    Command::new("curl")
+        .args(["-fsSI", "--max-time", "5", "https://deb.debian.org/debian/"])
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn device_paths_reject_shell_metacharacters() {
+        assert!(safe_device("/dev/nvme0n1"));
+        assert!(safe_device("/dev/sda"));
+        assert!(!safe_device("/dev/sda;rm"));
+        assert!(!safe_device("/dev/../sda"));
+        assert!(!safe_device("sda"));
+    }
+
+    #[test]
+    fn usernames_are_restricted() {
+        let config = InstallConfig {
+            mode: Mode::Clean,
+            disk: "/dev/sda".into(),
+            root_partition: None,
+            efi_partition: None,
+            username: "Aether;rm".into(),
+            hostname: "aetheros".into(),
+            timezone: "Etc/UTC".into(),
+            desktop: "XFCE".into(),
+            locale: "en_US.UTF-8".into(),
+            keyboard: "us".into(),
+            confirmation: String::new(),
+        };
+        assert!(validate_identity(&config).is_err());
+    }
+}
