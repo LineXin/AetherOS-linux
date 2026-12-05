@@ -261,12 +261,20 @@ fn install_aetheros_assets() -> Result<(), String> {
         "/etc/aetheros",
         "/etc/xdg",
         "/etc/skel",
+        "/etc/dconf",
+        "/etc/gtk-3.0",
+        "/etc/gtk-4.0",
+        "/etc/gdm3",
+        "/etc/sudoers.d",
+        "/etc/default/grub",
         "/etc/os-release",
         "/usr/lib/os-release",
         "/usr/share/aetheros",
         "/usr/share/backgrounds",
         "/usr/share/pixmaps",
         "/usr/share/icons/hicolor",
+        "/usr/share/plymouth",
+        "/usr/share/glib-2.0/schemas",
         "/usr/local/bin/aetherhub",
         "/usr/local/bin/aetheros-wallpaper",
         "/usr/local/bin/aetheros-welcome",
@@ -292,7 +300,7 @@ fn install_system(config: &InstallConfig, efi: &str, root: &str, online: bool) -
     run("mount", &[efi, root_path.join("boot/efi").to_str().unwrap_or("")])?;
 
     if online {
-        run("debootstrap", &["--arch=amd64", SUITE, TARGET, "https://deb.debian.org/debian"])?;
+        run("debootstrap", &["--arch=amd64", "--components=main,contrib,non-free-firmware", SUITE, TARGET, "https://deb.debian.org/debian"])?;
     } else {
         // The live ISO already contains a complete, bootable AetherOS userspace. Reuse it
         // offline, while excluding runtime mounts and temporary live-session state.
@@ -405,6 +413,10 @@ grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=Aethe
 if command -v os-prober >/dev/null 2>&1; then
   if ! grep -q '^GRUB_DISABLE_OS_PROBER=false
 systemctl enable NetworkManager
+if [ -f /etc/sudoers.d/aetherhub ]; then
+  chmod 0440 /etc/sudoers.d/aetherhub
+  visudo -cf /etc/sudoers.d/aetherhub
+fi
 "#;
     chroot(TARGET, post)?;
 
