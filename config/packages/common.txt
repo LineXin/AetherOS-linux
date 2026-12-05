@@ -92,3 +92,7 @@ network-manager
 os-prober
 mate-polkit
 mate-polkit-bin
+polkitd
+pkexec
+dbus
+dbus-user-session
