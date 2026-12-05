@@ -85,7 +85,7 @@ fn validate_identity(config: &InstallConfig) -> Result<(), String> {
     if !["us", "ru", "kz"].contains(&config.keyboard.as_str()) {
         return Err("Unsupported keyboard layout.".into());
     }
-    if !Path::new("/usr/share/zoneinfo").join(&config.timezone).is_file() {
+    if config.timezone.is_empty() || config.timezone.contains("..") || !config.timezone.chars().all(|c| c.is_ascii_alphanumeric() || c == '/' || c == '_' || c == '-') || !Path::new("/usr/share/zoneinfo").join(&config.timezone).is_file() {
         return Err("Selected time zone does not exist in /usr/share/zoneinfo.".into());
     }
     Ok(())
@@ -207,6 +207,9 @@ fn chroot(target: &str, script: &str) -> Result<(), String> {
 }
 
 fn install_system(config: &InstallConfig, efi: &str, root: &str) -> Result<(), String> {
+    if config.mode == Mode::Clean {
+        run("mkfs.fat", &["-F", "32", efi])?;
+    }
     run("mkfs.ext4", &["-F", root])?;
     let root_path = PathBuf::from(TARGET);
     fs::create_dir_all(&root_path).map_err(|e| e.to_string())?;
@@ -245,7 +248,7 @@ fn install_system(config: &InstallConfig, efi: &str, root: &str) -> Result<(), S
     let script = format!(r#"#!/bin/bash
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
-echo 'aetheros' > /etc/hostname
+echo '{hostname}' > /etc/hostname
 cat > /etc/hosts <<'EOF'
 127.0.0.1 localhost
 127.0.1.1 {hostname}
@@ -314,6 +317,9 @@ systemctl enable NetworkManager
 pub fn execute(config: InstallConfig) -> Result<(), String> {
     require_root()?;
     validate_identity(&config)?;
+    if !internet_available() {
+        return Err("No internet connection was detected. The Debian base system cannot be downloaded, so no disk changes were made. Connect to the internet and retry.".into());
+    }
     if !Path::new("/sys/firmware/efi").exists() {
         return Err("This first installer engine supports UEFI systems only. Boot the live USB in UEFI mode.".into());
     }
