@@ -16,7 +16,7 @@ TEXTS = {
         "title": "Welcome to AetherOS",
         "subtitle": "Fast, clean Debian-based Linux with custom defaults.",
         "install_title": "Install AetherOS to Disk",
-        "install_desc": "Launch the Calamares installer and choose GNOME, XFCE, or i3.",
+        "install_desc": "Launch the Aether Installer to install AetherOS to your disk.",
         "install_btn": "Install System",
         "hub_title": "AetherHub Settings",
         "hub_desc": "Tune performance, services, network, and appearance.",
@@ -29,7 +29,7 @@ TEXTS = {
         "title": "Добро пожаловать в AetherOS",
         "subtitle": "Быстрый и чистый Linux на базе Debian с готовой настройкой.",
         "install_title": "Установить AetherOS на диск",
-        "install_desc": "Запустить установщик Calamares с выбором GNOME, XFCE или i3.",
+        "install_desc": "Запустить Aether Installer для установки AetherOS на диск.",
         "install_btn": "Установить систему",
         "hub_title": "Настройки AetherHub",
         "hub_desc": "Управление производительностью, службами, сетью и темой.",
@@ -125,7 +125,7 @@ class WelcomeApp(Gtk.Application):
             self.inst_btn = Gtk.Button()
             self.inst_btn.add_css_class("accent")
             self.inst_btn.set_valign(Gtk.Align.CENTER)
-            self.inst_btn.connect("clicked", lambda *_: subprocess.Popen(["calamares-install-debian"]))
+            self.inst_btn.connect("clicked", lambda *_: subprocess.Popen(["/usr/local/bin/aether-installer"]))
             install_card.append(self.inst_btn)
             root.append(install_card)
         else:
