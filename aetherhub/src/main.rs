@@ -12,6 +12,7 @@ use std::process::Command;
 
 const APP_ID: &str = "org.aetheros.AetherHub";
 const HELPER: &str = "/usr/local/sbin/aetheros-tune";
+const INSTALLER_BIN: &str = "/usr/local/bin/aether-installer";
 
 fn run_cmd(program: &str, args: &[&str]) -> (bool, String) {
     match Command::new(program).args(args).output() {
@@ -372,6 +373,32 @@ fn build_ui(app: &Application) {
         });
     }
     overview.append(&copy_btn);
+
+    // Install System is available only from the live session.
+    if std::path::Path::new("/run/live/medium").exists() {
+        let install_card = make_card();
+        install_card.append(&styled_label("Install AetherOS", Some("field-value")));
+        let install_desc = styled_label(
+            "Launch the native Aether Installer to install this live system to a disk.",
+            Some("secondary"),
+        );
+        install_desc.set_wrap(true);
+        install_card.append(&install_desc);
+
+        let install_btn = Button::with_label("Install System");
+        install_btn.set_halign(Align::Start);
+        install_btn.add_css_class("suggested-action");
+        {
+            let win_c = win.clone();
+            install_btn.connect_clicked(move |_| {
+                if let Err(error) = Command::new(INSTALLER_BIN).spawn() {
+                    show_alert(&win_c, &format!("Could not launch Aether Installer: {error}"));
+                }
+            });
+        }
+        install_card.append(&install_btn);
+        overview.append(&install_card);
+    }
 
     // 2. Performance
     let perf = add_page(&stack, "Performance", "◈", "Performance & Memory");

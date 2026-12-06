@@ -6,6 +6,14 @@ on:
       - feature/aether-installer-engine
     paths:
       - "aether-installer/**"
+      - "aetherhub/**"
+      - "aetheros-welcome/**"
+      - "config/includes.chroot/usr/local/bin/aetheros-welcome"
+      - "config/includes.chroot/usr/share/applications/aetheros-installer.desktop"
+      - "aetherhub/**"
+      - "aetheros-welcome/**"
+      - "config/includes.chroot/usr/local/bin/aetheros-welcome"
+      - "config/includes.chroot/usr/share/applications/aetheros-installer.desktop"
       - "config/hooks/live/0100-aetheros-branding.hook.chroot"
       - "scripts/build.sh"
       - "config/packages/common.txt"
@@ -34,6 +42,11 @@ jobs:
 
       - name: Check Rust targets
         run: cargo check --manifest-path aether-installer/Cargo.toml --all-targets
+
+      - name: Check AetherHub and Welcome integration
+        run: |
+          cargo check --manifest-path aetherhub/Cargo.toml --all-targets
+          cargo check --manifest-path aetheros-welcome/Cargo.toml --all-targets
 
       - name: Run installer engine tests
         run: cargo test --manifest-path aether-installer/Cargo.toml --bin aether-install-engine
