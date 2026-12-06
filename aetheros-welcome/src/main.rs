@@ -39,7 +39,7 @@ const EN_TEXTS: Texts = Texts {
     title: "Welcome to AetherOS",
     subtitle: "Fast, clean Debian-based Linux with custom defaults.",
     install_title: "Install AetherOS to Disk",
-    install_desc: "Launch the Calamares installer and choose GNOME, XFCE, or i3.",
+    install_desc: "Launch the Aether Installer to install AetherOS to your disk.",
     install_btn: "Install System",
     hub_title: "AetherHub Settings",
     hub_desc: "Tune performance, services, network, and appearance.",
@@ -53,7 +53,7 @@ const RU_TEXTS: Texts = Texts {
     title: "Добро пожаловать в AetherOS",
     subtitle: "Быстрый и чистый Linux на базе Debian с готовой настройкой.",
     install_title: "Установить AetherOS на диск",
-    install_desc: "Запустить установщик Calamares с выбором GNOME, XFCE или i3.",
+    install_desc: "Запустить Aether Installer для установки AetherOS на диск.",
     install_btn: "Установить систему",
     hub_title: "Настройки AetherHub",
     hub_desc: "Управление производительностью, службами, сетью и темой.",
@@ -116,8 +116,8 @@ fn install_css() {
 }
 
 fn spawn_installer() {
-    if Command::new("calamares-install-debian").spawn().is_err() {
-        let _ = Command::new("pkexec").arg("calamares").spawn();
+    if let Err(error) = Command::new("/usr/local/bin/aether-installer").spawn() {
+        eprintln!("Failed to launch Aether Installer: {error}");
     }
 }
 
