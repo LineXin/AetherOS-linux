@@ -1,32 +1,441 @@
+/* AetherOS Material 3 Expressive design tokens */
+@define-color aether_primary #e96f4b;
+@define-color aether_secondary #f17850;
+@define-color aether_background #11161b;
+@define-color aether_surface #171d23;
+@define-color aether_surface_container #222a31;
+@define-color aether_on_surface #f3eee9;
+@define-color aether_muted #aeb8c1;
+
+* {
+  font-family: "Inter", "Cantarell", "Noto Sans", sans-serif;
+  color: @aether_on_surface;
+}
+
+window,
 .installer-root {
-  background: #111214;
-  color: #f2f2f2;
+  background-color: @aether_background;
+  color: #f3eee9;
 }
-.header, .footer {
-  background: #191a1e;
+
+.installer-root {
+  background-image: none;
 }
+
+.header {
+  background-color: @aether_surface;
+  border-bottom: 1px solid #252e36;
+  padding-bottom: 14px;
+}
+
+.brand-mark {
+  background-color: @aether_primary;
+  color: #27140e;
+  border-radius: 15px;
+  min-width: 42px;
+  min-height: 42px;
+  font-size: 23px;
+  font-weight: 900;
+}
+
 .brand {
-  color: #ff7548;
-  font-weight: 800;
-  letter-spacing: 2px;
-}
-.muted {
-  color: #9a9ca3;
-}
-.page-heading {
-  color: #ff7548;
-  font-size: 28px;
-  font-weight: 750;
-}
-.page-copy {
-  color: #c7c8cc;
+  color: #fff6f0;
   font-size: 15px;
+  font-weight: 850;
+  letter-spacing: 2.2px;
 }
+
+.brand-subtitle,
+.sidebar-heading,
+.page-eyebrow,
+.footer-note {
+  color: #89949e;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+
+.version-pill {
+  background-color: #252d35;
+  color: #b6bec5;
+  border-radius: 999px;
+  padding: 8px 13px;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.8px;
+}
+
+.sidebar {
+  background-color: #171d23;
+  border: 1px solid #252e36;
+  border-radius: 27px;
+  padding: 19px 13px;
+}
+
+.sidebar-heading {
+  margin: 3px 8px 9px;
+}
+
+.sidebar-note {
+  color: #7f8a94;
+  font-size: 12px;
+  margin: 2px 8px 3px;
+}
+
+.step-row {
+  border-radius: 17px;
+  padding: 9px 10px;
+  transition: background-color 180ms ease, opacity 180ms ease;
+}
+
+.step-row.current {
+  background-color: alpha(@aether_primary, 0.16);
+}
+
+.step-row.completed {
+  background-color: alpha(@aether_primary, 0.055);
+}
+
+.step-row.upcoming {
+  background-color: transparent;
+}
+
+.step-marker {
+  min-width: 30px;
+  min-height: 30px;
+  border-radius: 999px;
+  background-color: #242c34;
+  color: #89949e;
+  font-size: 10px;
+  font-weight: 850;
+}
+
+.step-marker.marker-current {
+  background-color: @aether_primary;
+  color: #27140e;
+}
+
+.step-marker.marker-completed {
+  background-color: alpha(@aether_primary, 0.22);
+  color: #ff9a79;
+  font-size: 14px;
+}
+
+.step-marker.marker-upcoming {
+  background-color: @aether_surface_container;
+  color: #77828c;
+}
+
+.step-caption {
+  color: #aeb7bf;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.step-row.current .step-caption {
+  color: #fff4ed;
+  font-weight: 800;
+}
+
+.step-row.completed .step-caption {
+  color: #d7d1ca;
+}
+
+.page-meta {
+  padding: 0;
+}
+
+.page-counter {
+  color: #e99a7e;
+  background-color: alpha(@aether_primary, 0.12);
+  border-radius: 999px;
+  padding: 7px 12px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+}
+
+.page-scroller {
+  background-color: #1a2026;
+  border: 1px solid #29323b;
+  border-radius: 29px;
+}
+
+.page-scroller > viewport {
+  background-color: transparent;
+}
+
+.wizard-page {
+  background-color: transparent;
+}
+
+.page-heading {
+  color: #fff5ef;
+  font-size: 29px;
+  font-weight: 820;
+  letter-spacing: -0.5px;
+}
+
+.page-copy {
+  color: @aether_muted;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.hero-card {
+  background-color: #252a2e;
+  border-radius: 28px;
+  padding: 26px;
+  border: 1px solid #34383b;
+}
+
+.hero-kicker {
+  color: @aether_secondary;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: 1.4px;
+}
+
+.hero-title {
+  color: #fff4ec;
+  font-size: 34px;
+  font-weight: 900;
+  letter-spacing: -0.8px;
+}
+
+.surface-card {
+  background-color: #222a31;
+  border-radius: 24px;
+  border: 1px solid #303a43;
+  padding: 20px;
+}
+
+.section-title {
+  color: #fff3ec;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.field-label {
+  color: #c5cdd3;
+  font-size: 12px;
+  font-weight: 750;
+  margin-top: 5px;
+}
+
+entry,
+passwordentry,
+combobox,
+combobox button {
+  color: #f4eee9;
+  background-color: #242d35;
+  border: 1px solid #39444e;
+  border-radius: 15px;
+  min-height: 24px;
+  padding: 9px 12px;
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+}
+
+entry:focus,
+passwordentry:focus,
+combobox:focus,
+combobox button:focus {
+  background-color: #29333c;
+  border-color: @aether_primary;
+  outline: 2px solid alpha(@aether_primary, 0.18);
+}
+
+entry placeholder,
+passwordentry placeholder {
+  color: #78838d;
+}
+
+combobox popover,
+combobox window {
+  background-color: #202830;
+  color: #f4eee9;
+  border: 1px solid #39444e;
+  border-radius: 15px;
+}
+
+checkbutton.choice-card {
+  background-color: #222a31;
+  color: #dce1e4;
+  border: 1px solid #303a43;
+  border-radius: 18px;
+  padding: 14px 16px;
+  font-size: 13px;
+  font-weight: 700;
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+}
+
+checkbutton.choice-card:hover {
+  background-color: #2a333b;
+  border-color: #59636b;
+}
+
+checkbutton.choice-card:checked {
+  background-color: alpha(@aether_primary, 0.16);
+  border-color: @aether_primary;
+  color: #fff0e8;
+}
+
+checkbutton.choice-card:checked label {
+  color: #fff0e8;
+}
+
+checkbutton.choice-card check {
+  border-radius: 999px;
+  min-width: 18px;
+  min-height: 18px;
+  border: 1px solid #697680;
+  background-color: #1b2228;
+}
+
+checkbutton.choice-card:checked check {
+  background-color: @aether_primary;
+  border-color: @aether_primary;
+  color: #25130e;
+}
+
 button {
-  padding: 9px 18px;
-  border-radius: 9px;
+  background-color: #29323a;
+  color: #f3eee9;
+  border: 1px solid #3a454e;
+  border-radius: 999px;
+  padding: 10px 19px;
+  min-height: 22px;
+  font-size: 12px;
+  font-weight: 750;
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, opacity 180ms ease;
 }
-button.suggested-action {
-  background: #e65d37;
-  color: white;
+
+button:hover {
+  background-color: #35414a;
+  border-color: #59656f;
+}
+
+button:active {
+  background-color: #414c55;
+}
+
+button:disabled {
+  opacity: 0.42;
+}
+
+button.primary-action {
+  background-color: @aether_primary;
+  color: #27140e;
+  border-color: @aether_primary;
+  font-weight: 850;
+  padding-left: 25px;
+  padding-right: 25px;
+}
+
+button.primary-action:hover {
+  background-color: #f48360;
+  border-color: #f48360;
+}
+
+button.primary-action:active {
+  background-color: #d65f3e;
+}
+
+button.secondary-action {
+  background-color: #29323a;
+  color: #f0e9e3;
+}
+
+button.text-action {
+  background-color: transparent;
+  border-color: transparent;
+  color: #aeb8c1;
+}
+
+button.text-action:hover {
+  background-color: #252e36;
+  color: #fff4ed;
+}
+
+.status-message {
+  color: #c3cbd1;
+  background-color: #252e36;
+  border-radius: 17px;
+  padding: 12px 15px;
+  font-size: 12px;
+}
+
+.muted-note {
+  color: #89949e;
+  font-size: 12px;
+}
+
+.progress-view {
+  background-color: #202830;
+  border-radius: 26px;
+  border: 1px solid #303a43;
+  padding: 26px;
+}
+
+.progress-badge {
+  background-color: alpha(@aether_primary, 0.15);
+  color: #ff9b7a;
+  border-radius: 999px;
+  padding: 8px 12px;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: 0.9px;
+}
+
+.progress-title {
+  color: #fff4ed;
+  font-size: 26px;
+  font-weight: 850;
+}
+
+.wave-progress {
+  min-height: 36px;
+}
+
+.progress-operation {
+  color: #ffb092;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.error-message {
+  color: #ffb5a7;
+  background-color: alpha(#a93232, 0.22);
+  border-radius: 16px;
+  padding: 13px;
+  font-size: 12px;
+}
+
+.success-card {
+  background-color: alpha(@aether_primary, 0.11);
+  border: 1px solid alpha(@aether_primary, 0.34);
+  border-radius: 28px;
+  padding: 26px;
+}
+
+.success-mark {
+  background-color: @aether_primary;
+  color: #27140e;
+  border-radius: 999px;
+  min-width: 46px;
+  min-height: 46px;
+  font-size: 25px;
+  font-weight: 900;
+}
+
+.success-title {
+  color: #fff2eb;
+  font-size: 22px;
+  font-weight: 850;
+}
+
+.footer {
+  background-color: #151b20;
+  border-top: 1px solid #252e36;
+  padding-top: 12px;
 }

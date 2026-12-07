@@ -21,6 +21,14 @@ A native Rust + GTK4 installer for AetherOS.
 - Dual-boot GRUB OS detection.
 - Unit tests for device-path and identity validation.
 
+## Interface and progress reporting
+
+The GTK4 wizard uses an AetherOS-specific Material 3 Expressive visual system: a dark slate surface hierarchy, the existing orange brand accent, a persistent nine-step navigation rail, rounded selection cards, and animated page/component states. The installation activity indicator is rendered with Cairo in a GTK4 DrawingArea; it is indeterminate by design because the engine reports operation changes rather than byte-level or percentage completion.
+
+The privileged engine emits flushed `AETHER_PROGRESS:<stage>` lines on standard output at meaningful operation boundaries. The GUI consumes these events while the backend runs in a worker thread. These are operation labels, not estimates of elapsed work or invented percentages. Existing command-line arguments and the installation mode contract are unchanged.
+
+GTK animation follows the desktop `gtk-enable-animations` setting. The progress animation is only active during installation, and its drawing callback does not perform I/O or block the GTK main loop.
+
 ## Important limitations
 
 - **UEFI amd64 only.** Legacy BIOS installation is not implemented.
