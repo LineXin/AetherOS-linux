@@ -94,13 +94,42 @@ struct Selections {
     root_partition: Entry,
     efi_partition: Entry,
     confirmation: Entry,
+    disk_status: Label,
     username: Entry,
     hostname: Entry,
     password: PasswordEntry,
+    password_confirm: PasswordEntry,
 }
 
 fn selected(widget: &ComboBoxText) -> String {
     widget.active_text().map(|v| v.to_string()).unwrap_or_default()
+}
+
+fn resolve_target(selections: &Selections) -> Result<(&'static str, Vec<String>, String), String> {
+    if selections.clean.is_active() {
+        let disk_value = selected(&selections.disk);
+        let disk_path = disk_value.split_whitespace().next().unwrap_or("");
+        if !disk_path.starts_with("/dev/") {
+            return Err("Select a target disk for the clean installation.".into());
+        }
+        Ok(("clean", vec![disk_path.to_string()], format!("ERASE {disk_path}")))
+    } else if selections.dual.is_active() {
+        let root = selections.root_partition.text().to_string();
+        let efi = selections.efi_partition.text().to_string();
+        if root.is_empty() || efi.is_empty() {
+            return Err("Enter the existing root and EFI partitions.".into());
+        }
+        Ok(("dual", vec![root.clone(), efi], format!("FORMAT {root}")))
+    } else if selections.manual.is_active() {
+        let root = selections.root_partition.text().to_string();
+        let efi = selections.efi_partition.text().to_string();
+        if root.is_empty() || efi.is_empty() {
+            return Err("Enter the existing root and EFI partitions.".into());
+        }
+        Ok(("manual", vec![root.clone(), efi], format!("FORMAT {root}")))
+    } else {
+        Err("Choose an installation mode.".into())
+    }
 }
 
 fn build_ui(app: &Application) {
@@ -182,6 +211,8 @@ fn build_ui(app: &Application) {
     let root_partition = text_entry(&disk_page, "Linux root partition (Dual Boot / Manual)", "Example: /dev/sda3");
     let efi_partition = text_entry(&disk_page, "Existing EFI System Partition", "Example: /dev/sda1");
     let confirmation = text_entry(&disk_page, "Destructive-operation confirmation", "Type ERASE /dev/sda or FORMAT /dev/sda3");
+    let disk_status = paragraph("");
+    disk_page.append(&disk_status);
     disk_page.append(&paragraph("The EFI partition is reused and is never formatted in Dual Boot or Manual mode. The selected Linux root partition will be formatted."));
     stack.add_named(&disk_page, Some(PAGES[4]));
 
@@ -224,9 +255,12 @@ fn build_ui(app: &Application) {
     let username = text_entry(&install, "Create user", "aether");
     let hostname = text_entry(&install, "Computer name", "aetheros");
     let password = PasswordEntry::new();
-    password.set_placeholder_text(Some("At least 10 characters"));
     install.append(&paragraph("Account password"));
     install.append(&password);
+    let password_confirm = PasswordEntry::new();
+    password_confirm.set_placeholder_text(Some("Repeat the password"));
+    install.append(&paragraph("Confirm password"));
+    install.append(&password_confirm);
     let install_status = paragraph("Ready when you are. No disk changes have been made.");
     install.append(&install_status);
     stack.add_named(&install, Some(PAGES[7]));
@@ -259,7 +293,8 @@ fn build_ui(app: &Application) {
 
     let selections = Rc::new(Selections {
         language, timezone, keyboard, desktop, disk, clean, dual, manual,
-        root_partition, efi_partition, confirmation, username, hostname, password,
+        root_partition, efi_partition, confirmation, disk_status, username, hostname,
+        password, password_confirm,
     });
 
     let current = Rc::new(Cell::new(0usize));
@@ -294,6 +329,23 @@ fn build_ui(app: &Application) {
             return;
         }
         if index != 7 {
+            if index == 4 {
+                match resolve_target(&selections_next) {
+                    Ok((_, _, confirmation_prefix)) => {
+                        if selections_next.confirmation.text().to_string() != confirmation_prefix {
+                            selections_next.disk_status.set_text(&format!(
+                                "Confirmation mismatch. Type exactly: {confirmation_prefix}"
+                            ));
+                            return;
+                        }
+                        selections_next.disk_status.set_text("");
+                    }
+                    Err(error) => {
+                        selections_next.disk_status.set_text(&error);
+                        return;
+                    }
+                }
+            }
             let new_index = index + 1;
             current_next.set(new_index);
             stack_next.set_visible_child_name(PAGES[new_index]);
@@ -303,38 +355,34 @@ fn build_ui(app: &Application) {
         }
 
         let s = selections_next.clone();
-        let username_value = s.username.text().to_string();
-        let hostname_value = s.hostname.text().to_string();
-        let password_value = s.password.text().to_string();
-        if username_value.is_empty() || hostname_value.is_empty() || password_value.is_empty() {
-            status_next.set_text("Please enter a username, computer name and password.");
-            return;
-        }
-        if password_value.len() < 10 {
-            status_next.set_text("Choose a password with at least 10 characters.");
-            return;
-        }
-
-        let (mode, mut args, confirmation_prefix) = if s.clean.is_active() {
-            let disk_value = selected(&s.disk);
-            let disk_path = disk_value.split_whitespace().next().unwrap_or("");
-            ("clean", vec![disk_path.to_string()], format!("ERASE {disk_path}"))
-        } else if s.dual.is_active() {
-            let root = s.root_partition.text().to_string();
-            let efi = s.efi_partition.text().to_string();
-            ("dual", vec![root.clone(), efi], format!("FORMAT {root}"))
-        } else if s.manual.is_active() {
-            let root = s.root_partition.text().to_string();
-            let efi = s.efi_partition.text().to_string();
-            ("manual", vec![root.clone(), efi], format!("FORMAT {root}"))
-        } else {
-            status_next.set_text("Choose an installation mode.");
-            return;
+        let (mode, mut args, confirmation_prefix) = match resolve_target(&s) {
+            Ok(target) => target,
+            Err(error) => {
+                status_next.set_text(&error);
+                return;
+            }
         };
 
         let confirmation_value = s.confirmation.text().to_string();
         if confirmation_value != confirmation_prefix {
-            status_next.set_text(&format!("Confirmation mismatch. Type exactly: {confirmation_prefix}"));
+            s.disk_status.set_text(&format!("Confirmation mismatch. Type exactly: {confirmation_prefix}"));
+            current_next.set(4);
+            stack_next.set_visible_child_name(PAGES[4]);
+            back_next.set_sensitive(true);
+            next_next.set_label("Next");
+            return;
+        }
+
+        let username_value = s.username.text().to_string();
+        let hostname_value = s.hostname.text().to_string();
+        let password_value = s.password.text().to_string();
+        let password_confirm_value = s.password_confirm.text().to_string();
+        if username_value.is_empty() || hostname_value.is_empty() || password_value.is_empty() {
+            status_next.set_text("Please enter a username, computer name and password.");
+            return;
+        }
+        if password_value != password_confirm_value {
+            status_next.set_text("Passwords do not match. Please retype them.");
             return;
         }
 
@@ -420,6 +468,7 @@ fn build_ui(app: &Application) {
             }
         });
         s.password.set_text("");
+        s.password_confirm.set_text("");
     });
 
     back.set_sensitive(false);

@@ -397,8 +397,8 @@ fi")
     let mut password_input = String::new();
     io::stdin().read_line(&mut password_input).map_err(|e| e.to_string())?;
     let password = password_input.trim_end_matches(|c| c == '\r' || c == '\n').to_string();
-    if password.len() < 10 || password.contains(':') || password.contains('\n') || password.contains('\r') {
-        return Err("Password must be at least 10 characters and must not contain a colon.".into());
+    if password.is_empty() || password.contains(':') || password.contains('\n') || password.contains('\r') {
+        return Err("Password must not be empty or contain a colon.".into());
     }
     let mut child = Command::new("chroot")
         .args([TARGET, "chpasswd"])
