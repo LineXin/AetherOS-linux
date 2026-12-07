@@ -4,26 +4,40 @@ on:
   push:
     branches:
       - feature/aether-installer-engine
+      - fix/aetheros-1.2.1-desktop-stability
     paths:
       - "aether-installer/**"
       - "aetherhub/**"
       - "aetheros-welcome/**"
       - "config/includes.chroot/usr/local/bin/aetheros-welcome"
       - "config/includes.chroot/usr/share/applications/aetheros-installer.desktop"
-      - "aetherhub/**"
-      - "aetheros-welcome/**"
-      - "config/includes.chroot/usr/local/bin/aetheros-welcome"
-      - "config/includes.chroot/usr/share/applications/aetheros-installer.desktop"
+      - "config/includes.chroot/etc/dconf/db/local.d/00-aetheros-defaults"
+      - "config/includes.chroot/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml"
       - "config/hooks/live/0100-aetheros-branding.hook.chroot"
+      - "config/hooks/live/0200-aetheros-defaults.hook.chroot"
       - "scripts/build.sh"
       - "config/packages/common.txt"
+      - "config/packages/xfce.txt"
+      - "config/packages/gnome.txt"
+      - "RELEASE_NOTES.md"
       - ".github/workflows/aether-installer-ci.yml"
   pull_request:
     paths:
       - "aether-installer/**"
+      - "aetherhub/**"
+      - "aetheros-welcome/**"
+      - "config/includes.chroot/usr/local/bin/aetheros-welcome"
+      - "config/includes.chroot/usr/share/applications/aetheros-installer.desktop"
+      - "config/includes.chroot/etc/dconf/db/local.d/00-aetheros-defaults"
+      - "config/includes.chroot/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml"
       - "config/hooks/live/0100-aetheros-branding.hook.chroot"
+      - "config/hooks/live/0200-aetheros-defaults.hook.chroot"
       - "scripts/build.sh"
       - "config/packages/common.txt"
+      - "config/packages/xfce.txt"
+      - "config/packages/gnome.txt"
+      - "RELEASE_NOTES.md"
+      - ".github/workflows/aether-installer-ci.yml"
 
 permissions:
   contents: read
@@ -53,6 +67,18 @@ jobs:
 
       - name: Validate branding hook syntax
         run: sh -n config/hooks/live/0100-aetheros-branding.hook.chroot
+
+      - name: Validate desktop configuration
+        run: |
+          set -eu
+          grep -qx 'xfce4-goodies' config/packages/xfce.txt
+          grep -qx 'adwaita-gtk-theme' config/packages/xfce.txt
+          python3 -c "import xml.etree.ElementTree as ET; ET.parse('config/includes.chroot/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml')"
+          sh -n config/hooks/live/0200-aetheros-defaults.hook.chroot
+          if grep -q '^enabled-extensions=' config/includes.chroot/etc/dconf/db/local.d/00-aetheros-defaults; then
+            echo "GNOME extensions must not be forced on at login"
+            exit 1
+          fi
 
       - name: Ensure Calamares is no longer required by branding
         run: |
