@@ -6,6 +6,13 @@ use std::process::{Command, Stdio};
 const TARGET: &str = "/mnt/aetheros-target";
 const SUITE: &str = "trixie";
 
+// Machine-readable operation updates consumed by the GTK installer. These are
+// stage labels, not percentages: long-running commands remain indeterminate.
+fn report_progress(stage: &str) {
+    println!("AETHER_PROGRESS:{stage}");
+    let _ = io::stdout().flush();
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
     Clean,
@@ -290,6 +297,7 @@ fn install_aetheros_assets() -> Result<(), String> {
 
 fn install_system(config: &InstallConfig, efi: &str, root: &str, online: bool) -> Result<(), String> {
     let _mount_guard = MountGuard;
+    report_progress("Formatting target partitions");
     if config.mode == Mode::Clean {
         run("mkfs.fat", &["-F", "32", efi])?;
     }
@@ -301,8 +309,10 @@ fn install_system(config: &InstallConfig, efi: &str, root: &str, online: bool) -
     run("mount", &[efi, root_path.join("boot/efi").to_str().unwrap_or("")])?;
 
     if online {
+        report_progress("Installing the Debian base system");
         run("debootstrap", &["--arch=amd64", "--components=main,contrib,non-free-firmware", SUITE, TARGET, "https://deb.debian.org/debian"])?;
     } else {
+        report_progress("Copying the live AetherOS system");
         // The live ISO already contains a complete, bootable AetherOS userspace. Reuse it
         // offline, while excluding runtime mounts and temporary live-session state.
         run("rsync", &[
@@ -316,9 +326,11 @@ fn install_system(config: &InstallConfig, efi: &str, root: &str, online: bool) -
     }
 
     if online {
+        report_progress("Applying AetherOS system assets");
         install_aetheros_assets()?;
     }
 
+    report_progress("Preparing installed-system configuration");
     for (source, dest) in [
         ("/dev", "dev"),
         ("/proc", "proc"),
@@ -389,9 +401,11 @@ fi")
             String::from("# Offline mode: reuse the packages already present in the live ISO.")
         },
     );
+    report_progress("Configuring locale, desktop and user account");
     chroot(TARGET, &script)?;
 
     // Read the password from stdin so it never appears in process arguments or logs.
+    report_progress("Setting the user account password");
     eprint!("Set a password for {}: ", config.username);
     io::stderr().flush().map_err(|e| e.to_string())?;
     let mut password_input = String::new();
@@ -430,12 +444,15 @@ if [ -f /etc/sudoers.d/aetherhub ]; then
   visudo -cf /etc/sudoers.d/aetherhub
 fi
 "###;
+    report_progress("Installing the UEFI bootloader");
     chroot(TARGET, post)?;
 
+    report_progress("Finalizing installation");
     Ok(())
 }
 
 pub fn execute(config: InstallConfig) -> Result<(), String> {
+    report_progress("Checking installation requirements");
     require_root()?;
     validate_identity(&config)?;
     let online = internet_available();
@@ -450,6 +467,7 @@ pub fn execute(config: InstallConfig) -> Result<(), String> {
         return Err("This first installer engine supports UEFI systems only. Boot the live USB in UEFI mode.".into());
     }
 
+    report_progress("Preparing the selected disk layout");
     let (efi, root) = match config.mode {
         Mode::Clean => prepare_clean_disk(&config.disk, &config.confirmation)?,
         Mode::DualBoot | Mode::Manual => {
