@@ -208,12 +208,21 @@ fn rounded_rectangle(
 }
 
 fn animate_label(label: &Label, text: &str) {
-    label.set_opacity(0.35);
+    label.set_opacity(0.32);
     label.set_text(text);
     let label = label.clone();
-    gtk::glib::timeout_add_local(Duration::from_millis(150), move || {
-        label.set_opacity(1.0);
-        gtk::glib::ControlFlow::Break
+    let frame = Rc::new(Cell::new(0_u8));
+    let frame_step = frame.clone();
+    gtk::glib::timeout_add_local(Duration::from_millis(24), move || {
+        let next = frame_step.get().saturating_add(1);
+        frame_step.set(next);
+        let fraction = (next.min(5) as f64) / 5.0;
+        label.set_opacity(0.32 + fraction * 0.68);
+        if next >= 5 {
+            gtk::glib::ControlFlow::Break
+        } else {
+            gtk::glib::ControlFlow::Continue
+        }
     });
 }
 
@@ -953,7 +962,9 @@ fn build_ui(app: &Application) {
                 if let Err(error) = stdin.write_all(password_for_thread.as_bytes())
                     .and_then(|_| stdin.write_all(b"\n"))
                 {
+                    drop(stdin);
                     let _ = child.kill();
+                    let _ = child.wait();
                     let _ = tx.send(InstallEvent::Finished(Err(format!(
                         "Could not pass the account password to the installer: {error}"
                     ))));
