@@ -6,4 +6,4 @@ lightdm
 lightdm-gtk-greeter
 pavucontrol
 network-manager-gnome
-adwaita-gtk-theme
+gnome-themes-extra-data
