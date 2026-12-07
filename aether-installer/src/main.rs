@@ -207,9 +207,13 @@ fn rounded_rectangle(
     context.close_path();
 }
 
-fn animate_label(label: &Label, text: &str) {
-    label.set_opacity(0.32);
+fn animate_label(label: &Label, text: &str, animations_enabled: bool) {
     label.set_text(text);
+    if !animations_enabled {
+        label.set_opacity(1.0);
+        return;
+    }
+    label.set_opacity(0.32);
     let label = label.clone();
     let frame = Rc::new(Cell::new(0_u8));
     let frame_step = frame.clone();
@@ -838,6 +842,7 @@ fn build_ui(app: &Application) {
     let animation_running_next = animation_running.clone();
     let nav_next = step_rows.clone();
     let counter_next = page_counter.clone();
+    let animations_enabled_next = animations_enabled;
 
     next.connect_clicked(move |_| {
         let index = current_next.get();
@@ -933,7 +938,7 @@ fn build_ui(app: &Application) {
         status_next.set_text("Installation has started. Keep your computer powered on.");
         progress_error_next.set_text("");
         progress_description_next.set_text("The installer is working through real system operations. The wave is indeterminate because the backend does not report byte-level or percentage progress.");
-        animate_label(&progress_operation_next, "Requesting administrator authorization");
+        animate_label(&progress_operation_next, "Requesting administrator authorization", animations_enabled_next);
         progress_stack_next.set_visible_child_name("running");
         animation_running_next.set(true);
         next_next.set_sensitive(false);
@@ -1034,12 +1039,12 @@ fn build_ui(app: &Application) {
             loop {
                 match rx.try_recv() {
                     Ok(InstallEvent::Stage(stage)) => {
-                        animate_label(&operation_done, &stage);
+                        animate_label(&operation_done, &stage, animations_enabled_next);
                         description_done.set_text("This status comes directly from the installation engine. Completion is reported only after the operation succeeds.");
                     }
                     Ok(InstallEvent::Finished(Ok(()))) => {
                         animation_done.set(false);
-                        animate_label(&operation_done, "Installation finished");
+                        animate_label(&operation_done, "Installation finished", animations_enabled_next);
                         description_done.set_text("AetherOS has been installed and the UEFI bootloader is ready.");
                         error_done.set_text("");
                         current_done.set(8);
@@ -1054,7 +1059,7 @@ fn build_ui(app: &Application) {
                     }
                     Ok(InstallEvent::Finished(Err(error))) => {
                         animation_done.set(false);
-                        animate_label(&operation_done, "Installation stopped");
+                        animate_label(&operation_done, "Installation stopped", animations_enabled_next);
                         description_done.set_text("The backend reported an error. Review the details below before retrying.");
                         error_done.set_text(&error);
                         status_done.set_text("Installation failed. No success state has been reported.");
