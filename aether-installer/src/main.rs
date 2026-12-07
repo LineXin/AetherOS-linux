@@ -774,16 +774,24 @@ fn build_ui(app: &Application) {
     let animation_running = Rc::new(Cell::new(false));
     stack.set_visible_child_name(PAGES[0]);
 
-    // Frame-clock-friendly redraws: the callback only queues a small Cairo redraw.
+    // Follow GTK's frame clock instead of running a fixed-rate timer. The
+    // DrawingArea only queues a redraw; Cairo work stays small and on the UI thread.
     if animations_enabled {
-        let area = wave_area.clone();
         let running = animation_running.clone();
         let phase = phase.clone();
-        gtk::glib::timeout_add_local(Duration::from_millis(16), move || {
-            if running.get() {
-                phase.set((phase.get() + 0.018).rem_euclid(1.0));
-                area.queue_draw();
+        let last_frame = Rc::new(Cell::new(0_i64));
+        wave_area.add_tick_callback(move |widget, frame_clock| {
+            if !running.get() {
+                last_frame.set(0);
+                return gtk::glib::ControlFlow::Continue;
             }
+            let now = frame_clock.frame_time();
+            let previous = last_frame.replace(now);
+            if previous > 0 {
+                let elapsed = (now - previous).max(0) as f64 / 1_000_000.0;
+                phase.set((phase.get() + elapsed * 0.72).rem_euclid(1.0));
+            }
+            widget.queue_draw();
             gtk::glib::ControlFlow::Continue
         });
     }
