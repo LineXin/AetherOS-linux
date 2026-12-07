@@ -1,5 +1,5 @@
 /* AetherOS Material 3 Expressive design tokens */
-@define-color aether_primary @aether_primary;
+@define-color aether_primary #e96f4b;
 @define-color aether_secondary #f17850;
 @define-color aether_background #11161b;
 @define-color aether_surface #171d23;
