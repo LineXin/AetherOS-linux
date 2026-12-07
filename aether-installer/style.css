@@ -1,12 +1,20 @@
-/* AetherOS Material 3 Expressive foundation */
+/* AetherOS Material 3 Expressive design tokens */
+@define-color aether_primary @aether_primary;
+@define-color aether_secondary #f17850;
+@define-color aether_background #11161b;
+@define-color aether_surface #171d23;
+@define-color aether_surface_container #222a31;
+@define-color aether_on_surface #f3eee9;
+@define-color aether_muted #aeb8c1;
+
 * {
   font-family: "Inter", "Cantarell", "Noto Sans", sans-serif;
-  color: #f3eee9;
+  color: @aether_on_surface;
 }
 
 window,
 .installer-root {
-  background-color: #11161b;
+  background-color: @aether_background;
   color: #f3eee9;
 }
 
@@ -15,13 +23,13 @@ window,
 }
 
 .header {
-  background-color: #171d23;
+  background-color: @aether_surface;
   border-bottom: 1px solid #252e36;
   padding-bottom: 14px;
 }
 
 .brand-mark {
-  background-color: #e96f4b;
+  background-color: @aether_primary;
   color: #27140e;
   border-radius: 15px;
   min-width: 42px;
@@ -81,11 +89,11 @@ window,
 }
 
 .step-row.current {
-  background-color: alpha(#e96f4b, 0.16);
+  background-color: alpha(@aether_primary, 0.16);
 }
 
 .step-row.completed {
-  background-color: alpha(#e96f4b, 0.055);
+  background-color: alpha(@aether_primary, 0.055);
 }
 
 .step-row.upcoming {
@@ -103,18 +111,18 @@ window,
 }
 
 .step-marker.marker-current {
-  background-color: #e96f4b;
+  background-color: @aether_primary;
   color: #27140e;
 }
 
 .step-marker.marker-completed {
-  background-color: alpha(#e96f4b, 0.22);
+  background-color: alpha(@aether_primary, 0.22);
   color: #ff9a79;
   font-size: 14px;
 }
 
 .step-marker.marker-upcoming {
-  background-color: #222a31;
+  background-color: @aether_surface_container;
   color: #77828c;
 }
 
@@ -139,7 +147,7 @@ window,
 
 .page-counter {
   color: #e99a7e;
-  background-color: alpha(#e96f4b, 0.12);
+  background-color: alpha(@aether_primary, 0.12);
   border-radius: 999px;
   padding: 7px 12px;
   font-size: 10px;
@@ -169,7 +177,7 @@ window,
 }
 
 .page-copy {
-  color: #aeb8c1;
+  color: @aether_muted;
   font-size: 14px;
   line-height: 1.45;
 }
@@ -182,7 +190,7 @@ window,
 }
 
 .hero-kicker {
-  color: #f39a7c;
+  color: @aether_secondary;
   font-size: 10px;
   font-weight: 850;
   letter-spacing: 1.4px;
@@ -233,8 +241,8 @@ passwordentry:focus,
 combobox:focus,
 combobox button:focus {
   background-color: #29333c;
-  border-color: #e96f4b;
-  outline: 2px solid alpha(#e96f4b, 0.18);
+  border-color: @aether_primary;
+  outline: 2px solid alpha(@aether_primary, 0.18);
 }
 
 entry placeholder,
@@ -267,8 +275,8 @@ checkbutton.choice-card:hover {
 }
 
 checkbutton.choice-card:checked {
-  background-color: alpha(#e96f4b, 0.16);
-  border-color: #e96f4b;
+  background-color: alpha(@aether_primary, 0.16);
+  border-color: @aether_primary;
   color: #fff0e8;
 }
 
@@ -285,8 +293,8 @@ checkbutton.choice-card check {
 }
 
 checkbutton.choice-card:checked check {
-  background-color: #e96f4b;
-  border-color: #e96f4b;
+  background-color: @aether_primary;
+  border-color: @aether_primary;
   color: #25130e;
 }
 
@@ -316,9 +324,9 @@ button:disabled {
 }
 
 button.primary-action {
-  background-color: #e96f4b;
+  background-color: @aether_primary;
   color: #27140e;
-  border-color: #e96f4b;
+  border-color: @aether_primary;
   font-weight: 850;
   padding-left: 25px;
   padding-right: 25px;
@@ -370,7 +378,7 @@ button.text-action:hover {
 }
 
 .progress-badge {
-  background-color: alpha(#e96f4b, 0.15);
+  background-color: alpha(@aether_primary, 0.15);
   color: #ff9b7a;
   border-radius: 999px;
   padding: 8px 12px;
@@ -404,14 +412,14 @@ button.text-action:hover {
 }
 
 .success-card {
-  background-color: alpha(#e96f4b, 0.11);
-  border: 1px solid alpha(#e96f4b, 0.34);
+  background-color: alpha(@aether_primary, 0.11);
+  border: 1px solid alpha(@aether_primary, 0.34);
   border-radius: 28px;
   padding: 26px;
 }
 
 .success-mark {
-  background-color: #e96f4b;
+  background-color: @aether_primary;
   color: #27140e;
   border-radius: 999px;
   min-width: 46px;
