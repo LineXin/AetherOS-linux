@@ -19,5 +19,4 @@ picture-options='zoom'
 picture-uri='file:///usr/share/backgrounds/img1.jpg'
 
 [org/gnome/shell]
-enabled-extensions=['appindicatorsupport@rgcjonas.gmail.com', 'dash2dock-lite@icedman.github.com', 'blur-my-shell@aunetx']
 favorite-apps=['aetheros-welcome.desktop', 'aetheros-installer.desktop', 'aetherhub.desktop', 'kitty.desktop', 'firefox-esr.desktop', 'org.gnome.Nautilus.desktop']
