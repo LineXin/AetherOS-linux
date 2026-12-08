@@ -56,6 +56,9 @@ pub struct InstallConfig {
 }
 
 fn run(program: &str, args: &[&str]) -> Result<(), String> {
+    if cancellation_requested() {
+        return Err("Installation cancelled by the user.".into());
+    }
     let status = Command::new(program)
         .args(args)
         .status()
@@ -70,6 +73,9 @@ fn run(program: &str, args: &[&str]) -> Result<(), String> {
 }
 
 fn output(program: &str, args: &[&str]) -> Result<String, String> {
+    if cancellation_requested() {
+        return Err("Installation cancelled by the user.".into());
+    }
     let result = Command::new(program)
         .args(args)
         .output()
