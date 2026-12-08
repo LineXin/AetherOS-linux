@@ -8,7 +8,7 @@
       'nav.gallery': 'Эстетика',
       'nav.download': 'Скачать',
       'nav.cta': 'Скачать ISO',
-      'hero.badge': 'Debian 13 (Trixie) | 1.1.0 Beta | Pure. Fast. Refined.',
+      'hero.badge': 'Debian 13 (Trixie) | 2.0.0 — Quantum | Pure. Fast. Refined.',
       'hero.title1': 'Чистый Linux',
       'hero.title2': 'без лишнего шума',
       'hero.subtitle': 'Дистрибутив на базе Debian 13 (Trixie) в тёмной теме, с кастомным GRUB и Plymouth, редакциями GNOME, XFCE и i3 и центром управления AetherHub на Rust + GTK4.',
@@ -24,7 +24,7 @@
       'feat2.title': 'Драйверы ноутбуков из коробки',
       'feat2.desc': 'Прошивки Intel/Realtek/Atheros/Broadcom Wi-Fi & Bluetooth, звук Intel SOF/SST (alsa-ucm-conf), драйверы Intel/AMD/NVIDIA, TLP и thermald.',
       'feat3.title': 'Двуязычный старт (RU / EN)',
-      'feat3.desc': 'Экран приветствия aetheros-welcome на двух языках, шпаргалка горячих клавиш для i3 и графический установщик Calamares в стиле AetherOS.',
+      'feat3.desc': 'Экран приветствия aetheros-welcome на двух языках, шпаргалка горячих клавиш для i3 и нативный Aether Installer с Material 3 Expressive.',
       'feat4.title': 'Автоматический CI и проверки',
       'feat4.desc': 'Сборка ISO через GitHub Actions, генерация SHA256SUMS, прямые образы до 1900 MiB без лишней разбивки и тестирование в QEMU + noVNC.',
       'editions.kicker': 'Окружения',
@@ -47,7 +47,7 @@
       'gallery.kicker': 'Ассеты дистрибутива',
       'gallery.title': 'Обои, логотип и экран загрузки',
       'gallery.desc': 'Реальные файлы из образа системы (/usr/share/aetheros/branding). Нажми на любую карточку для полноэкранного просмотра.',
-      'dl.kicker': 'Релиз 1.1.0-beta',
+      'dl.kicker': 'Релиз 2.0.0 — Quantum',
       'dl.title': 'Скачать или собрать локально',
       'dl.desc': 'Образы до 1900 MiB публикуются единым файлом .iso. Проверяй контрольную сумму SHA256SUMS перед записью на флешку через Ventoy, Rufus или Balena Etcher.',
       'dl.githubBtn': 'Открыть Releases на GitHub',
@@ -66,7 +66,7 @@
       'nav.gallery': 'Aesthetics',
       'nav.download': 'Download',
       'nav.cta': 'Download ISO',
-      'hero.badge': 'Debian 13 (Trixie) | 1.1.0 Beta | Pure. Fast. Refined.',
+      'hero.badge': 'Debian 13 (Trixie) | 2.0.0 — Quantum | Pure. Fast. Refined.',
       'hero.title1': 'Pure Linux',
       'hero.title2': 'without the noise',
       'hero.subtitle': 'A Debian 13 (Trixie) distribution with a dark theme, custom GRUB and Plymouth boot splash, GNOME, XFCE, and i3 editions, and the Rust + GTK4 AetherHub control center.',
@@ -82,7 +82,7 @@
       'feat2.title': 'Laptop Hardware Ready',
       'feat2.desc': 'Pre-installed Intel/Realtek/Atheros/Broadcom Wi-Fi & Bluetooth firmware, Intel SOF/SST audio, Intel/AMD/NVIDIA drivers, TLP, and thermald.',
       'feat3.title': 'Bilingual Welcome (EN / RU)',
-      'feat3.desc': 'EN/RU aetheros-welcome screen, first-login i3 keybinding cheatsheet, and AetherOS-themed Calamares graphical installer.',
+      'feat3.desc': 'EN/RU aetheros-welcome screen, first-login i3 keybinding cheatsheet, and AetherOS-themed native Material 3 Expressive Aether Installer.',
       'feat4.title': 'Automated CI & Testing',
       'feat4.desc': 'GitHub Actions ISO builds, SHA256SUMS verification, direct .iso downloads under 1,900 MiB, and live QEMU + noVNC testing.',
       'editions.kicker': 'Environments',
@@ -105,7 +105,7 @@
       'gallery.kicker': 'Distro Assets',
       'gallery.title': 'Wallpapers, emblem & boot splash',
       'gallery.desc': 'Actual assets shipped inside /usr/share/aetheros/branding. Click any card for full-screen preview.',
-      'dl.kicker': 'Release 1.1.0-beta',
+      'dl.kicker': 'Release 2.0.0 — Quantum',
       'dl.title': 'Download or build locally',
       'dl.desc': 'Images under 1,900 MiB ship as a single .iso file. Verify SHA256SUMS before flashing with Ventoy, Rufus, or Balena Etcher.',
       'dl.githubBtn': 'Open GitHub Releases',
@@ -223,7 +223,7 @@
   const editions = {
     gnome: {
       title: 'AetherOS GNOME',
-      iso: 'AetherOS-13.8.0-amd64-GNOME.iso',
+      iso: 'AetherOS-2.0.0-amd64-GNOME.iso',
       wallpaper: 'assets/gnome-legacy-screenshot.jpg',
       packages: ['gnome-core', 'gdm3', 'nautilus', 'gnome-tweaks', 'aetherhub', 'kitty', 'papirus-icon-theme'],
       desc: {
@@ -238,7 +238,7 @@
     },
     i3: {
       title: 'AetherOS i3',
-      iso: 'AetherOS-13.8.0-amd64-i3.iso',
+      iso: 'AetherOS-2.0.0-amd64-i3.iso',
       wallpaper: 'assets/i3-legacy-screenshot.jpg',
       packages: ['i3', 'i3status', 'i3lock', 'rofi', 'picom', 'feh', 'flameshot', 'kitty'],
       desc: {
@@ -302,10 +302,10 @@
       container.innerHTML = `
         <div class="hub-page-head">
           <h3>${isRu ? 'Обзор системы' : 'System Overview'}</h3>
-          <p>${isRu ? 'AetherOS GNU/Linux 1.1.0-beta (live-build squashfs)' : 'AetherOS GNU/Linux 1.1.0-beta (live-build squashfs)'}</p>
+          <p>${isRu ? 'AetherOS GNU/Linux 2.0.0 — Quantum (live-build squashfs)' : 'AetherOS GNU/Linux 2.0.0 — Quantum (live-build squashfs)'}</p>
         </div>
         <div class="hub-cards">
-          <div class="hub-card"><div class="hub-card-label">OS</div><div class="hub-card-val">AetherOS 13.8.0 (Trixie)</div></div>
+          <div class="hub-card"><div class="hub-card-label">OS</div><div class="hub-card-val">AetherOS 2.0.0 (Trixie)</div></div>
           <div class="hub-card"><div class="hub-card-label">Kernel</div><div class="hub-card-val">6.12.x-amd64</div></div>
           <div class="hub-card"><div class="hub-card-label">CPU Governor</div><div class="hub-card-val">${hubState.governor}</div></div>
           <div class="hub-card"><div class="hub-card-label">ZRAM Swap</div><div class="hub-card-val">${hubState.zram ? 'Active (zramswap)' : 'Disabled'}</div></div>
@@ -447,7 +447,7 @@
       document.querySelectorAll('.dl-pill').forEach((p) => p.classList.remove('active'));
       pill.classList.add('active');
       const ed = pill.dataset.dlEd;
-      document.getElementById('dlFilename').textContent = `AetherOS-13.8.0-amd64-${ed}.iso`;
+      document.getElementById('dlFilename').textContent = `AetherOS-2.0.0-amd64-${ed}.iso`;
       document.getElementById('cmdBuild').textContent = `bash scripts/build.sh ${ed.toLowerCase()}`;
     });
   });
