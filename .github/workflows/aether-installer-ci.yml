@@ -43,6 +43,9 @@ jobs:
       - name: Check Rust targets
         run: cargo check --manifest-path aether-installer/Cargo.toml --all-targets
 
+      - name: Build installer binaries in release mode
+        run: cargo build --release --manifest-path aether-installer/Cargo.toml
+
       - name: Check AetherHub and Welcome integration
         run: |
           cargo check --manifest-path aetherhub/Cargo.toml --all-targets
