@@ -82,11 +82,11 @@ fn paragraph(text: &str) -> Label {
 }
 
 fn page_box(title: &str, description: &str) -> GtkBox {
-    let page = GtkBox::new(Orientation::Vertical, 16);
-    page.set_margin_top(28);
-    page.set_margin_bottom(30);
-    page.set_margin_start(38);
-    page.set_margin_end(38);
+    let page = GtkBox::new(Orientation::Vertical, 12);
+    page.set_margin_top(20);
+    page.set_margin_bottom(22);
+    page.set_margin_start(26);
+    page.set_margin_end(26);
     page.add_css_class("wizard-page");
 
     let title_label = heading(title);
@@ -581,9 +581,9 @@ fn build_ui(app: &Application) {
     sidebar_note.add_css_class("sidebar-note");
     sidebar.append(&sidebar_note);
 
-    let content = GtkBox::new(Orientation::Vertical, 12);
+    let content = GtkBox::new(Orientation::Vertical, 10);
     content.set_hexpand(true);
-    content.set_vexpand(true);
+    content.set_valign(gtk::Align::Start);
 
     let page_meta = GtkBox::new(Orientation::Horizontal, 8);
     page_meta.set_margin_start(5);
@@ -603,7 +603,8 @@ fn build_ui(app: &Application) {
     stack.set_transition_type(StackTransitionType::SlideLeftRight);
     stack.set_transition_duration(if animations_enabled { 280 } else { 0 });
     stack.set_hexpand(true);
-    stack.set_vexpand(true);
+    stack.set_vexpand(false);
+    stack.set_vhomogeneous(false);
 
     // 01 — Welcome.
     let welcome = page_box(
@@ -632,16 +633,23 @@ fn build_ui(app: &Application) {
     welcome.append(&welcome_hint);
     stack.add_named(&welcome, Some(PAGES[0]));
 
-    // 02 — Language and time.
+    // 02 — Populate choices from the live system instead of maintaining a small
+    // hard-coded list in the installer.
     let region = page_box("Language and time", "Choose the language and time zone that will be used by your installed system.");
-    let language = combo(&region, "Display language", &["English (US)", "Русский", "Қазақша"]);
-    let timezone = combo(&region, "Time zone", &["Asia/Almaty", "Asia/Qostanay", "Etc/UTC"]);
+    let locale_items = available_locales();
+    let locale_default = std::env::var("LANG").ok();
+    let language = combo_from_items(&region, "Display language (available UTF-8 locales)", &locale_items, locale_default);
+    let timezone_items = available_timezones();
+    let timezone_default = current_timezone(&timezone_items);
+    let timezone = combo_from_items(&region, "Time zone", &timezone_items, timezone_default);
     combo(&region, "Clock format", &["24-hour", "12-hour"]);
     stack.add_named(&region, Some(PAGES[1]));
 
-    // 03 — Keyboard.
-    let keyboard_page = page_box("Keyboard layout", "Select the keyboard layout you use most often. It will be applied to the installed system.");
-    let keyboard = combo(&keyboard_page, "Layout", &["English (US)", "Русский", "Қазақша"]);
+    // 03 — Keyboard layouts from the XKB rules installed in the live system.
+    let keyboard_page = page_box("Keyboard layout", "Select a keyboard layout available in the system XKB database.");
+    let keyboard_items = available_keyboard_layouts();
+    let keyboard_default = current_keyboard(&keyboard_items);
+    let keyboard = combo_from_items(&keyboard_page, "Layout", &keyboard_items, keyboard_default);
     stack.add_named(&keyboard_page, Some(PAGES[2]));
 
     // 04 — Desktop selection cards.
@@ -696,7 +704,6 @@ fn build_ui(app: &Application) {
 
     let root_partition = text_entry(&disk_page, "Linux root partition (Dual Boot / Manual)", "Example: /dev/sda3");
     let efi_partition = text_entry(&disk_page, "Existing EFI System Partition", "Example: /dev/sda1");
-    let confirmation = text_entry(&disk_page, "Destructive-operation confirmation", "Type ERASE /dev/sda or FORMAT /dev/sda3");
     let disk_status = paragraph("");
     disk_status.add_css_class("status-message");
     disk_page.append(&disk_status);
@@ -780,7 +787,8 @@ fn build_ui(app: &Application) {
     install_views.set_transition_type(StackTransitionType::Crossfade);
     install_views.set_transition_duration(if animations_enabled { 240 } else { 0 });
     install_views.set_hexpand(true);
-    install_views.set_vexpand(true);
+    install_views.set_vexpand(false);
+    install_views.set_vhomogeneous(false);
 
     let review_view = GtkBox::new(Orientation::Vertical, 14);
     review_view.add_css_class("review-view");
@@ -960,7 +968,10 @@ fn build_ui(app: &Application) {
     scroller.set_policy(PolicyType::Never, PolicyType::Automatic);
     scroller.set_child(Some(&stack));
     scroller.set_hexpand(true);
-    scroller.set_vexpand(true);
+    scroller.set_vexpand(false);
+    scroller.set_propagate_natural_height(true);
+    scroller.set_min_content_height(120);
+    scroller.set_max_content_height(540);
     scroller.add_css_class("page-scroller");
     content.append(&scroller);
 
@@ -1007,7 +1018,6 @@ fn build_ui(app: &Application) {
         manual,
         root_partition,
         efi_partition,
-        confirmation,
         disk_status,
         username,
         hostname,
@@ -1322,15 +1332,6 @@ fn build_ui(app: &Application) {
 
     back.set_sensitive(false);
 
-    let window = ApplicationWindow::builder()
-        .application(app)
-        .title("AetherOS Installer")
-        .default_width(1180)
-        .default_height(780)
-        .resizable(true)
-        .child(&root)
-        .build();
-    window.set_size_request(820, 600);
     window.present();
 }
 
