@@ -626,7 +626,6 @@ fn build_ui(app: &Application) {
     let timezone_items = available_timezones();
     let timezone_default = current_timezone(&timezone_items);
     let timezone = combo_from_items(&region, "Time zone", &timezone_items, timezone_default);
-    combo(&region, "Clock format", &["24-hour", "12-hour"]);
     stack.add_named(&region, Some(PAGES[1]));
 
     // 03 — Keyboard layouts from the XKB rules installed in the live system.
@@ -1301,7 +1300,7 @@ fn build_ui(app: &Application) {
 
                 if !force_killed
                     && cancel_started
-                        .map(|started| started.elapsed() >= Duration::from_secs(8))
+                        .map(|started| started.elapsed() >= Duration::from_secs(30))
                         .unwrap_or(false)
                 {
                     signal_process_group(process_id, 9);
@@ -1353,7 +1352,6 @@ fn build_ui(app: &Application) {
         let error_done = progress_error_next.clone();
         let current_done = current_next.clone();
         let stack_done = stack_next.clone();
-        let install_views_done = install_views.clone();
         let status_done = status_next.clone();
         let next_done = next_next.clone();
         let back_done = back_next.clone();
