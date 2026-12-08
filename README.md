@@ -48,7 +48,7 @@ sha256sum --ignore-missing -c SHA256SUMS
 
 ## Building Locally
 
-Requires a Debian/Ubuntu environment (native or WSL) with `live-build`, `debootstrap`, `squashfs-tools`, `xorriso`, `cargo` (for GNOME/AetherHub), and `sudo` access. Cross-building arm64 from amd64 requires QEMU user emulation; the CI uses native `ubuntu-24.04-arm` runners instead:
+Requires a Debian/Ubuntu environment (native or WSL) with `live-build`, `debootstrap`, `squashfs-tools`, `xorriso`, `cargo` (for GNOME/AetherHub), and `sudo` access. Build ARM64 editions on an ARM64 host (the CI uses native `ubuntu-24.04-arm` runners); cross-building from amd64 only works for the base system because the Rust applications must be compiled for the target architecture:
 
 ```bash
 # Build XFCE edition (default, amd64)
@@ -60,7 +60,7 @@ bash scripts/build.sh gnome
 # Build i3 edition
 bash scripts/build.sh i3
 
-# Build an ARM64 edition (run on an arm64 host, or pass AETHEROS_ARCH)
+# Build an ARM64 edition on an ARM64 host
 AETHEROS_ARCH=arm64 bash scripts/build.sh xfce
 ```
 
