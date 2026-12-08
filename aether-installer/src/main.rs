@@ -1074,6 +1074,7 @@ fn build_ui(app: &Application) {
     let progress_bar_next = progress_bar.clone();
     let progress_logs_next = logs_buffer.clone();
     let show_logs_next = show_logs.clone();
+    let logs_scroll_next = logs_scroll.clone();
     let animation_running_next = animation_running.clone();
     let installation_active_next = installation_active.clone();
     let control_sender_next = control_sender.clone();
@@ -1200,6 +1201,7 @@ fn build_ui(app: &Application) {
         progress_stack_next.set_visible_child_name("running");
         show_logs_next.set_visible(true);
         show_logs_next.set_label("Show logs");
+        logs_scroll_next.set_visible(false);
         installation_active_next.set(true);
         animation_running_next.set(true);
         next_next.set_sensitive(false);
