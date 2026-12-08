@@ -972,21 +972,24 @@ fn build_ui(app: &Application) {
 
 
     let installation_active = Rc::new(Cell::new(false));
+    let cancellation_pending = Rc::new(Cell::new(false));
     let install_acknowledged = Rc::new(Cell::new(false));
     let control_sender = Rc::new(RefCell::new(None::<mpsc::Sender<InstallControl>>));
 
     let window_for_cancel = window.clone();
     let active_for_cancel = installation_active.clone();
+    let pending_for_cancel = cancellation_pending.clone();
     let sender_for_cancel = control_sender.clone();
     let close_for_cancel = close.clone();
     let next_for_cancel = next.clone();
     let status_for_cancel = install_status.clone();
     let operation_for_cancel = progress_operation.clone();
     let cancel_action: Rc<dyn Fn()> = Rc::new(move || {
-        if !active_for_cancel.get() {
+        if !active_for_cancel.get() || pending_for_cancel.get() {
             return;
         }
         let sender = sender_for_cancel.clone();
+        let pending = pending_for_cancel.clone();
         let close_button = close_for_cancel.clone();
         let next_button = next_for_cancel.clone();
         let status = status_for_cancel.clone();
@@ -1005,6 +1008,7 @@ fn build_ui(app: &Application) {
                     .map(|sender| sender.send(InstallControl::Cancel).is_ok())
                     .unwrap_or(false);
                 if sent {
+                    pending.set(true);
                     status.set_text("Cancellation requested. Waiting for the installer to stop safely…");
                     operation.set_text("Stopping installation safely…");
                     close_button.set_label("Stopping…");
@@ -1342,6 +1346,7 @@ fn build_ui(app: &Application) {
 
         let animation_done = animation_running_next.clone();
         let active_done = installation_active_next.clone();
+        let pending_done = cancellation_pending.clone();
         let sender_done = control_sender_next.clone();
         let operation_done = progress_operation_next.clone();
         let description_done = progress_description_next.clone();
@@ -1372,6 +1377,7 @@ fn build_ui(app: &Application) {
                     Ok(InstallEvent::Finished(Ok(()))) => {
                         animation_done.set(false);
                         active_done.set(false);
+                        pending_done.set(false);
                         *sender_done.borrow_mut() = None;
                         close_done.set_sensitive(true);
                         close_done.set_label("Close");
@@ -1391,6 +1397,7 @@ fn build_ui(app: &Application) {
                     Ok(InstallEvent::Finished(Err(error))) => {
                         animation_done.set(false);
                         active_done.set(false);
+                        pending_done.set(false);
                         *sender_done.borrow_mut() = None;
                         close_done.set_sensitive(true);
                         close_done.set_label("Close");
@@ -1423,6 +1430,7 @@ fn build_ui(app: &Application) {
                     Err(mpsc::TryRecvError::Disconnected) => {
                         animation_done.set(false);
                         active_done.set(false);
+                        pending_done.set(false);
                         *sender_done.borrow_mut() = None;
                         close_done.set_sensitive(true);
                         close_done.set_label("Close");
