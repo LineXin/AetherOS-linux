@@ -1201,15 +1201,23 @@ fn build_ui(app: &Application) {
 
         let bar = progress_bar_next.clone();
         let pulse_active = animation_running_next.clone();
-        gtk::glib::timeout_add_local(Duration::from_millis(45), move || {
-            if pulse_active.get() {
-                bar.pulse();
-                gtk::glib::ControlFlow::Continue
-            } else {
-                bar.set_fraction(0.0);
-                gtk::glib::ControlFlow::Break
-            }
-        });
+        if animations_enabled_next {
+            bar.set_show_text(false);
+            gtk::glib::timeout_add_local(Duration::from_millis(45), move || {
+                if pulse_active.get() {
+                    bar.pulse();
+                    gtk::glib::ControlFlow::Continue
+                } else {
+                    bar.set_fraction(0.0);
+                    gtk::glib::ControlFlow::Break
+                }
+            });
+        } else {
+            // Reduced-motion mode keeps the bar static and labels the ongoing
+            // operation instead of repeatedly animating the indicator.
+            bar.set_show_text(true);
+            bar.set_text(Some("Working…"));
+        }
 
         let (tx, rx) = mpsc::channel::<InstallEvent>();
         let (control_tx, control_rx) = mpsc::channel::<InstallControl>();
@@ -1401,7 +1409,6 @@ fn build_ui(app: &Application) {
                             }
                         );
                         error_done.set_text(&error);
-                        install_views_done.set_visible_child_name("review");
                         status_done.set_text(if cancelled {
                             "Installation cancelled. No automatic rollback was performed."
                         } else {
@@ -1423,7 +1430,6 @@ fn build_ui(app: &Application) {
                         operation_done.set_text("Installer process ended unexpectedly");
                         description_done.set_text("The GTK installer lost its connection to the backend.");
                         error_done.set_text("No completion response was received from aether-install-engine.");
-                        install_views_done.set_visible_child_name("review");
                         status_done.set_text("Installer process ended unexpectedly. Check the logs.");
                         next_done.set_sensitive(true);
                         next_done.set_label("Retry");
