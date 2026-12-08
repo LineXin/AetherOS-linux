@@ -1,38 +1,87 @@
-# AetherOS Linux 1.2.1
+# Quantum
 
-A clean, fast Debian 13 (Trixie) Linux distribution with a unified dark aesthetic, custom branding, and ready-to-use desktop editions out of the box.
+## AetherOS Linux 2.0.0
 
-> **Release:** Try test on virtual machine. If you want to install in native PC, try with your own risk.
+A major release focused on a complete native installer redesign, a refined XFCE desktop experience, refreshed boot branding, and expanded ARM64 support.
+
+> **Important:** Test the ISO in a virtual machine before installing it on physical hardware. Installation can erase or format selected disks and partitions. Back up your data first.
+
+## What's New
+
+### Aether Installer — Material 3 Expressive
+
+- Replaced the previous Calamares-based installation flow with **Aether Installer**, a native Rust + GTK4 application.
+- Completely redesigned the interface around **Material 3 Expressive**, with AetherOS colors, rounded components, animated transitions, and a nine-step installation flow.
+- Added three installation modes:
+  - **Clean Install** — creates a GPT layout with an EFI System Partition and an ext4 root partition.
+  - **Dual Boot** — installs to an existing Linux partition and reuses an existing EFI System Partition.
+  - **Manual** — lets users select existing root and EFI partitions.
+- Added a final destructive-operation confirmation that identifies the disk or partition that will be erased or formatted.
+- Added dynamic language, time-zone, and keyboard-layout choices sourced from the live system, with validation in the privileged installation engine.
+- Added live installation logs and a collapsible **Show logs** panel.
+- Replaced the animated progress wave with a smooth native progress bar and truthful stage-based status updates.
+- Added graceful cancellation: the installer stops pending backend work, handles termination safely, and attempts to unmount temporary filesystems.
+- Improved error visibility, reduced-motion support, page sizing, and installation-state handling.
+- Added dual-boot OS detection through os-prober and improved UEFI bootloader selection.
+
+### Desktop Experience
+
+- Refined the XFCE edition with a GNOME-inspired layout: a top panel, auto-hiding dock, compositing, shadows, and a coordinated Arc-Dark, Adwaita, and Cantarell appearance.
+- Added two AetherOS wallpapers and improved wallpaper deployment for fresh user profiles.
+- Reworked the wallpaper helper to configure all detected monitors and workspaces, fixing cases where the desktop background remained empty.
+- Updated XFCE defaults and panel configuration across both system-wide settings and the default user profile.
+
+### Boot & Visual Identity
+
+- Refreshed GRUB and UEFI boot branding with the current AetherOS logo.
+- Removed the outdated dark selection panel from the GRUB background.
+- Updated the isolinux and syslinux splash screens and fixed boot-hint glyphs that previously rendered as boxes.
+- Removed the stale logo flash during installed-system startup.
+
+### ARM64 Support
+
+- Added ARM64 Live ISO builds alongside AMD64.
+- Added an ARM64-specific package manifest and architecture-aware build and repack scripts.
+- Added native ARM64 GitHub Actions runners for release builds.
+- Updated installer, netinstall, and bootloader helpers to select ARM64-compatible packages and UEFI targets.
+- ARM64 editions use UEFI boot; AMD64 editions support BIOS and UEFI boot.
 
 ## Available Editions
 
-- **XFCE Edition** (`AetherOS-1.2.1-<ARCH>-XFCE.iso`) — Lightweight and fast desktop for everyday use and older hardware.
-- **GNOME Edition** (`AetherOS-1.2.1-<ARCH>-GNOME.iso`) — Modern GNOME desktop with **AetherHub**, dark theme by default, and pre-installed extensions.
-- **i3 Edition** (`AetherOS-1.2.1-<ARCH>-i3.iso`) — Tiling window manager edition with custom configuration, curated wallpapers, and a first-login keybinding cheatsheet.
+Each edition is available for `amd64` and `arm64`:
 
----
+- **XFCE** — lightweight desktop with the refreshed AetherOS layout.
+- **GNOME** — modern GNOME desktop with AetherHub and pre-installed extensions.
+- **i3** — keyboard-driven tiling window manager with a custom configuration.
 
-## What's New in 1.2.1
+ISO naming format: `AetherOS-2.0.0-<ARCH>-<EDITION>.iso`.
 
-- **AetherOS Installer (0.2)** — the installer instead of Calamares, based on Rust and GTK4
-- **ARM64 Live ISOs** — XFCE, GNOME, and i3 editions can now be built and published for `arm64` (UEFI boot) alongside `amd64`
-- **Boot branding refresh** — the GRUB/UEFI and isolinux/syslinux splash screens now use the current AetherOS logo, the dark selection panel was removed, and the stale logo that flashed for a moment when booting an installed system is gone
+## Download & Verify
 
----
-
-## How to Download & Verify
-
-1. Download the `AetherOS-1.2.1-<ARCH>-<EDITION>.iso` file (`ARCH` is `amd64` or `arm64`) for your chosen edition (`XFCE`, `GNOME`, or `i3`) and `SHA256SUMS` from this release.
-2. Verify the checksum:
+1. Download the ISO for your architecture (`amd64` or `arm64`) and desktop edition (`XFCE`, `GNOME`, or `i3`), together with `SHA256SUMS`, from the GitHub Releases page.
+2. Verify the downloaded files:
 
 ```bash
 sha256sum --ignore-missing -c SHA256SUMS
 ```
 
-*(If a future release exceeds 1,900 MiB and is split into `.iso.part-*` files, combine them first with `cat AetherOS-1.2.1-<ARCH>-<EDITION>.iso.part-* > AetherOS-1.2.1-<ARCH>-<EDITION>.iso`.)*
+3. Write the ISO to a USB drive using Etcher, Rufus, Ventoy, or `dd`, or boot it in a virtual machine.
 
-3. Flash the `.iso` to a USB drive (Balena Etcher, Rufus, Ventoy, or `dd`) or test it in a virtual machine.
+If an ISO is split into `.iso.part-*` files, join the parts before writing it:
 
----
+```bash
+cat AetherOS-2.0.0-<ARCH>-<EDITION>.iso.part-* > AetherOS-2.0.0-<ARCH>-<EDITION>.iso
+```
+
+**Boot requirements:** ARM64 editions require UEFI. AMD64 editions support both legacy BIOS and UEFI.
+
+## Installer Notes
+
+- Dual Boot does not resize Windows partitions or create a Linux partition automatically. Create a dedicated Linux root partition beforehand.
+- Manual and Dual Boot modes format the selected root partition as ext4. The selected EFI partition is reused and is not formatted.
+- Clean Install erases the entire selected disk.
+- Separate `/home` and swap partition layouts are not currently supported.
+- Secure Boot compatibility has not yet been verified.
+- Cancelling an installation cannot restore data that has already been formatted or overwritten.
 
 *AetherOS is an independent project and is not affiliated with Debian.*
