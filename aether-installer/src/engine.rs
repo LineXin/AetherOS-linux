@@ -164,7 +164,7 @@ fn validate_identity(config: &InstallConfig) -> Result<(), String> {
     if !supported_keyboard_layout(&config.keyboard) {
         return Err("Unsupported keyboard layout. Choose a layout listed in the system XKB rules.".into());
     }
-    if config.timezone.is_empty() || config.timezone.contains("..") || !config.timezone.chars().all(|c| c.is_ascii_alphanumeric() || c == '/' || c == '_' || c == '-') || !Path::new("/usr/share/zoneinfo").join(&config.timezone).is_file() {
+    if config.timezone.is_empty() || config.timezone.contains("..") || !config.timezone.chars().all(|c| c.is_ascii_alphanumeric() || c == '/' || c == '_' || c == '-' || c == '+') || !Path::new("/usr/share/zoneinfo").join(&config.timezone).is_file() {
         return Err("Selected time zone does not exist in /usr/share/zoneinfo.".into());
     }
     Ok(())
