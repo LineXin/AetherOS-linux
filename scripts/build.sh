@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="$ROOT/output"
 BUILD_DIR="$ROOT/build-lb"
-VERSION="13.8.0"
+VERSION="2.0.0"
 
 DE="${1:-${AETHEROS_DE:-xfce}}"
 DE="$(printf '%s' "$DE" | tr '[:upper:]' '[:lower:]')"
