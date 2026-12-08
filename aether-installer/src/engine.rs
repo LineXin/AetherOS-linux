@@ -17,8 +17,8 @@ fn install_cancel_handlers() {
     unsafe {
         // Linux signal numbers: SIGINT=2, SIGTERM=15. The handler only flips
         // an atomic flag; normal Rust control flow performs MountGuard cleanup.
-        signal(2, handle_cancel_signal as usize);
-        signal(15, handle_cancel_signal as usize);
+        signal(2, Some(handle_cancel_signal));
+        signal(15, Some(handle_cancel_signal));
     }
 }
 
@@ -180,7 +180,10 @@ fn require_root() -> Result<(), String> {
 // Kept as a tiny FFI call so the engine does not need another Rust dependency.
 extern "C" {
     fn getuid() -> u32;
-    fn signal(signal: i32, handler: usize) -> usize;
+    fn signal(
+        signal: i32,
+        handler: Option<extern "C" fn(i32)>,
+    ) -> Option<extern "C" fn(i32)>;
 }
 fn libc_getuid() -> u32 {
     unsafe { getuid() }
