@@ -831,8 +831,6 @@ fn build_ui(app: &Application) {
     let show_logs = Button::with_label("Show logs");
     show_logs.set_halign(gtk::Align::Start);
     show_logs.add_css_class("logs-toggle");
-    progress_view.append(&show_logs);
-
     let logs_view = TextView::new();
     logs_view.set_editable(false);
     logs_view.set_cursor_visible(false);
@@ -849,8 +847,6 @@ fn build_ui(app: &Application) {
     logs_scroll.set_propagate_natural_height(true);
     logs_scroll.set_visible(false);
     logs_scroll.add_css_class("logs-panel");
-    progress_view.append(&logs_scroll);
-
     let progress_operation = Label::new(Some("Waiting for authorization"));
     progress_operation.set_xalign(0.0);
     progress_operation.add_css_class("progress-operation");
@@ -862,6 +858,10 @@ fn build_ui(app: &Application) {
     install_views.add_named(&progress_view, Some("running"));
 
     install_page.append(&install_views);
+    show_logs.set_visible(false);
+    logs_scroll.set_visible(false);
+    install_page.append(&show_logs);
+    install_page.append(&logs_scroll);
     stack.add_named(&install_page, Some(PAGES[7]));
 
     // 09 — Completion.
@@ -970,6 +970,71 @@ fn build_ui(app: &Application) {
     // engine reports operation boundaries, not byte-level installation progress.
 
 
+    let installation_active = Rc::new(Cell::new(false));
+    let install_acknowledged = Rc::new(Cell::new(false));
+    let control_sender = Rc::new(RefCell::new(None::<mpsc::Sender<InstallControl>>));
+
+    let window_for_cancel = window.clone();
+    let active_for_cancel = installation_active.clone();
+    let sender_for_cancel = control_sender.clone();
+    let close_for_cancel = close.clone();
+    let next_for_cancel = next.clone();
+    let status_for_cancel = install_status.clone();
+    let operation_for_cancel = progress_operation.clone();
+    let cancel_action: Rc<dyn Fn()> = Rc::new(move || {
+        if !active_for_cancel.get() {
+            return;
+        }
+        let sender = sender_for_cancel.clone();
+        let close_button = close_for_cancel.clone();
+        let next_button = next_for_cancel.clone();
+        let status = status_for_cancel.clone();
+        let operation = operation_for_cancel.clone();
+        show_acknowledgement_dialog(
+            &window_for_cancel,
+            "Stop installation?",
+            "Stopping now can leave the target system only partially installed. The installer will request a safe stop and attempt to unmount temporary filesystems, but data already formatted or overwritten cannot be restored.",
+            "I understand that the target may be left partially installed.",
+            "Stop installation",
+            move || {
+                let sent = sender
+                    .borrow()
+                    .as_ref()
+                    .map(|sender| sender.send(InstallControl::Cancel).is_ok())
+                    .unwrap_or(false);
+                if sent {
+                    status.set_text("Cancellation requested. Waiting for the installer to stop safely…");
+                    operation.set_text("Stopping installation safely…");
+                    close_button.set_label("Stopping…");
+                    close_button.set_sensitive(false);
+                    next_button.set_sensitive(false);
+                }
+            },
+        );
+    });
+
+    let app_close = app.clone();
+    let active_for_close = installation_active.clone();
+    let cancel_for_close = cancel_action.clone();
+    close.connect_clicked(move |_| {
+        if active_for_close.get() {
+            cancel_for_close();
+        } else {
+            app_close.quit();
+        }
+    });
+
+    let active_for_window = installation_active.clone();
+    let cancel_for_window = cancel_action.clone();
+    window.connect_close_request(move |_| {
+        if active_for_window.get() {
+            cancel_for_window();
+            gtk::glib::Propagation::Stop
+        } else {
+            gtk::glib::Propagation::Proceed
+        }
+    });
+
     let stack_back = stack.clone();
     let current_back = current.clone();
     let next_back = next.clone();
@@ -983,11 +1048,8 @@ fn build_ui(app: &Application) {
         update_step_navigation(&nav_back, index);
         counter_back.set_text(&format!("STEP {:02} OF 09", index + 1));
         back_back.set_sensitive(index > 0);
-        next_back.set_label(if index == 7 { "Install" } else { "Continue" });
+        next_back.set_label(if index == 7 { "Retry" } else { "Continue" });
     });
-
-    let app_close = app.clone();
-    close.connect_clicked(move |_| app_close.quit());
 
     let stack_next = stack.clone();
     let current_next = current.clone();
@@ -996,11 +1058,18 @@ fn build_ui(app: &Application) {
     let selections_next = selections.clone();
     let status_next = install_status.clone();
     let app_next = app.clone();
+    let parent_next = window.clone();
     let progress_stack_next = install_views.clone();
     let progress_operation_next = progress_operation.clone();
     let progress_description_next = progress_description.clone();
     let progress_error_next = progress_error.clone();
+    let progress_bar_next = progress_bar.clone();
+    let progress_logs_next = logs_buffer.clone();
+    let show_logs_next = show_logs.clone();
     let animation_running_next = animation_running.clone();
+    let installation_active_next = installation_active.clone();
+    let control_sender_next = control_sender.clone();
+    let install_acknowledged_next = install_acknowledged.clone();
     let nav_next = step_rows.clone();
     let counter_next = page_counter.clone();
     let animations_enabled_next = animations_enabled;
@@ -1015,15 +1084,7 @@ fn build_ui(app: &Application) {
         if index != 7 {
             if index == 4 {
                 match resolve_target(&selections_next) {
-                    Ok((_, _, confirmation_prefix)) => {
-                        if selections_next.confirmation.text().to_string() != confirmation_prefix {
-                            selections_next.disk_status.set_text(&format!(
-                                "Confirmation mismatch. Type exactly: {confirmation_prefix}"
-                            ));
-                            return;
-                        }
-                        selections_next.disk_status.set_text("");
-                    }
+                    Ok(_) => selections_next.disk_status.set_text(""),
                     Err(error) => {
                         selections_next.disk_status.set_text(&error);
                         return;
@@ -1041,25 +1102,13 @@ fn build_ui(app: &Application) {
         }
 
         let s = selections_next.clone();
-        let (mode, mut args, confirmation_prefix) = match resolve_target(&s) {
+        let (mode, mut args, confirmation_value) = match resolve_target(&s) {
             Ok(target) => target,
             Err(error) => {
                 status_next.set_text(&error);
                 return;
             }
         };
-
-        let confirmation_value = s.confirmation.text().to_string();
-        if confirmation_value != confirmation_prefix {
-            s.disk_status.set_text(&format!("Confirmation mismatch. Type exactly: {confirmation_prefix}"));
-            current_next.set(4);
-            stack_next.set_visible_child_name(PAGES[4]);
-            update_step_navigation(&nav_next, 4);
-            counter_next.set_text("STEP 05 OF 09");
-            back_next.set_sensitive(true);
-            next_next.set_label("Continue");
-            return;
-        }
 
         let username_value = s.username.text().to_string();
         let hostname_value = s.hostname.text().to_string();
@@ -1074,44 +1123,101 @@ fn build_ui(app: &Application) {
             return;
         }
 
-        let locale = match selected(&s.language).as_str() {
-            "Русский" => "ru_RU.UTF-8",
-            "Қазақша" => "kk_KZ.UTF-8",
-            _ => "en_US.UTF-8",
-        };
-        let keymap = match selected(&s.keyboard).as_str() {
-            "Русский" => "ru",
-            "Қазақша" => "kz",
-            _ => "us",
-        };
-        let timezone = selected(&s.timezone);
+        let locale = selected_id(&s.language);
+        let keymap = selected_id(&s.keyboard);
+        let timezone = selected_id(&s.timezone);
+        if locale.is_empty() || keymap.is_empty() || timezone.is_empty() {
+            status_next.set_text("A system language, time zone and keyboard layout must be selected. Check the live system locale and XKB data.");
+            return;
+        }
         let desktop = selected_desktop(&s);
+
+        // A final explicit double-check replaces typing a device path. The
+        // engine still receives its validated confirmation token, but the
+        // token is only generated after this acknowledgement.
+        if !install_acknowledged_next.get() {
+            let operation = if mode == "clean" {
+                format!(
+                    "Clean installation will erase the partition table and all data on {}.",
+                    args.first().map(String::as_str).unwrap_or("the selected disk")
+                )
+            } else {
+                format!(
+                    "The Linux root partition {} will be formatted. The EFI partition {} will be reused without formatting.",
+                    args.first().map(String::as_str).unwrap_or("the selected root partition"),
+                    args.get(1).map(String::as_str).unwrap_or("the selected EFI partition")
+                )
+            };
+            let message = format!(
+                "{operation}\n\nAetherOS is provided without warranties. You are responsible for choosing the correct disk and keeping backups. The AetherOS developers are not liable for data loss, damage to your existing system, or loss of access to this computer."
+            );
+            let acknowledged = install_acknowledged_next.clone();
+            let install_button = next_next.clone();
+            show_acknowledgement_dialog(
+                &parent_next,
+                "One last check",
+                &message,
+                "I understand the risks and have backed up important data.",
+                "Continue to installation",
+                move || {
+                    acknowledged.set(true);
+                    install_button.emit_clicked();
+                },
+            );
+            return;
+        }
+        install_acknowledged_next.set(false);
+
         args.extend([
             username_value,
             hostname_value,
             timezone,
             desktop,
-            locale.to_string(),
-            keymap.to_string(),
+            locale,
+            keymap,
             confirmation_value,
         ]);
 
         status_next.set_text("Installation has started. Keep your computer powered on.");
         progress_error_next.set_text("");
-        progress_description_next.set_text("The installer is working through real system operations. The wave is indeterminate because the backend does not report byte-level or percentage progress.");
+        progress_logs_next.set_text("");
+        progress_description_next.set_text("The progress bar is indeterminate: installation operations do not expose reliable percentage completion.");
         animate_label(&progress_operation_next, "Requesting administrator authorization", animations_enabled_next);
         progress_stack_next.set_visible_child_name("running");
+        show_logs_next.set_visible(true);
+        show_logs_next.set_label("Show logs");
+        installation_active_next.set(true);
         animation_running_next.set(true);
         next_next.set_sensitive(false);
         next_next.set_label("Installing…");
         back_next.set_sensitive(false);
 
+        let close_button = close.clone();
+        close_button.set_sensitive(true);
+        close_button.set_label("Cancel");
+
+        let bar = progress_bar_next.clone();
+        let pulse_active = animation_running_next.clone();
+        gtk::glib::timeout_add_local(Duration::from_millis(45), move || {
+            if pulse_active.get() {
+                bar.pulse();
+                gtk::glib::ControlFlow::Continue
+            } else {
+                bar.set_fraction(0.0);
+                gtk::glib::ControlFlow::Break
+            }
+        });
+
         let (tx, rx) = mpsc::channel::<InstallEvent>();
+        let (control_tx, control_rx) = mpsc::channel::<InstallControl>();
+        *control_sender_next.borrow_mut() = Some(control_tx);
+
         let password_for_thread = password_value.clone();
         thread::spawn(move || {
             let mut command = Command::new("pkexec");
             command.arg("/usr/local/bin/aether-install-engine").arg(mode);
             command.args(&args);
+            command.process_group(0);
             command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
 
             let mut child = match command.spawn() {
@@ -1123,13 +1229,14 @@ fn build_ui(app: &Application) {
                     return;
                 }
             };
+            let process_id = child.id();
 
             if let Some(mut stdin) = child.stdin.take() {
                 if let Err(error) = stdin.write_all(password_for_thread.as_bytes())
                     .and_then(|_| stdin.write_all(b"\n"))
                 {
                     drop(stdin);
-                    let _ = child.kill();
+                    signal_process_group(process_id, 15);
                     let _ = child.wait();
                     let _ = tx.send(InstallEvent::Finished(Err(format!(
                         "Could not pass the account password to the installer: {error}"
@@ -1138,73 +1245,125 @@ fn build_ui(app: &Application) {
                 }
             }
 
-            let stdout = child.stdout.take();
-            let stderr = child.stderr.take();
-
-            let output_reader = stdout.map(|stdout| {
+            let stdout_reader = child.stdout.take().map(|stdout| {
                 let tx = tx.clone();
                 thread::spawn(move || {
                     for line in BufReader::new(stdout).lines() {
                         let Ok(line) = line else { break; };
                         if let Some(stage) = line.strip_prefix("AETHER_PROGRESS:") {
                             let _ = tx.send(InstallEvent::Stage(stage.trim().to_string()));
+                        } else {
+                            let _ = tx.send(InstallEvent::Log(line));
                         }
                     }
                 })
             });
 
-            let error_reader = stderr.map(|stderr| {
+            let stderr_reader = child.stderr.take().map(|stderr| {
+                let tx = tx.clone();
                 thread::spawn(move || {
                     let mut output = String::new();
-                    let _ = BufReader::new(stderr).read_to_string(&mut output);
+                    for line in BufReader::new(stderr).lines() {
+                        let Ok(line) = line else { break; };
+                        output.push_str(&line);
+                        output.push('\n');
+                        let _ = tx.send(InstallEvent::Log(line));
+                    }
                     output
                 })
             });
 
-            let status = child.wait();
-            if let Some(reader) = output_reader {
+            let mut cancel_started: Option<Instant> = None;
+            let mut force_killed = false;
+            let status = loop {
+                if cancel_started.is_none() {
+                    if let Ok(InstallControl::Cancel) = control_rx.try_recv() {
+                        cancel_started = Some(Instant::now());
+                        signal_process_group(process_id, 15);
+                        let _ = tx.send(InstallEvent::Stage("Stopping installation safely".into()));
+                    }
+                }
+
+                if !force_killed
+                    && cancel_started
+                        .map(|started| started.elapsed() >= Duration::from_secs(8))
+                        .unwrap_or(false)
+                {
+                    signal_process_group(process_id, 9);
+                    force_killed = true;
+                }
+
+                match child.try_wait() {
+                    Ok(Some(status)) => break Ok(status),
+                    Ok(None) => {}
+                    Err(error) => break Err(error),
+                }
+                thread::sleep(Duration::from_millis(100));
+            };
+
+            if let Some(reader) = stdout_reader {
                 let _ = reader.join();
             }
-            let error_output = error_reader
+            let error_output = stderr_reader
                 .and_then(|reader| reader.join().ok())
                 .unwrap_or_default();
 
-            let result = match status {
-                Ok(status) if status.success() => Ok(()),
-                Ok(_) => {
-                    let message = error_output.trim();
-                    Err(if message.is_empty() {
-                        "Installer exited with an error.".into()
-                    } else {
-                        message.to_string()
-                    })
+            let result = if cancel_started.is_some() {
+                Err(format!(
+                    "Installation was cancelled. The target may be partially installed. The engine was asked to unmount temporary filesystems before exiting.\n{error_output}"
+                ))
+            } else {
+                match status {
+                    Ok(status) if status.success() => Ok(()),
+                    Ok(_) => {
+                        let message = error_output.trim();
+                        Err(if message.is_empty() {
+                            "Installer exited with an error.".into()
+                        } else {
+                            message.to_string()
+                        })
+                    }
+                    Err(error) => Err(format!("Could not wait for the installer process: {error}")),
                 }
-                Err(error) => Err(format!("Could not wait for the installer process: {error}")),
             };
             let _ = tx.send(InstallEvent::Finished(result));
         });
 
         let animation_done = animation_running_next.clone();
+        let active_done = installation_active_next.clone();
+        let sender_done = control_sender_next.clone();
         let operation_done = progress_operation_next.clone();
         let description_done = progress_description_next.clone();
         let error_done = progress_error_next.clone();
         let current_done = current_next.clone();
         let stack_done = stack_next.clone();
+        let install_views_done = install_views.clone();
         let status_done = status_next.clone();
         let next_done = next_next.clone();
         let back_done = back_next.clone();
+        let close_done = close.clone();
+        let acknowledged_done = install_acknowledged_next.clone();
         let nav_done = nav_next.clone();
         let counter_done = counter_next.clone();
+        let logs_done = progress_logs_next.clone();
 
         gtk::glib::timeout_add_local(Duration::from_millis(100), move || {
             loop {
                 match rx.try_recv() {
                     Ok(InstallEvent::Stage(stage)) => {
                         animate_label(&operation_done, &stage, animations_enabled_next);
-                        description_done.set_text("This status comes directly from the installation engine. Completion is reported only after the operation succeeds.");
+                        description_done.set_text("The current operation is reported directly by the installation engine.");
+                    }
+                    Ok(InstallEvent::Log(line)) => {
+                        let mut end = logs_done.end_iter();
+                        logs_done.insert(&mut end, &format!("{line}\n"));
                     }
                     Ok(InstallEvent::Finished(Ok(()))) => {
                         animation_done.set(false);
+                        active_done.set(false);
+                        *sender_done.borrow_mut() = None;
+                        close_done.set_sensitive(true);
+                        close_done.set_label("Close");
                         animate_label(&operation_done, "Installation finished", animations_enabled_next);
                         description_done.set_text("AetherOS has been installed and the UEFI bootloader is ready.");
                         error_done.set_text("");
@@ -1220,10 +1379,31 @@ fn build_ui(app: &Application) {
                     }
                     Ok(InstallEvent::Finished(Err(error))) => {
                         animation_done.set(false);
-                        animate_label(&operation_done, "Installation stopped", animations_enabled_next);
-                        description_done.set_text("The backend reported an error. Review the details below before retrying.");
+                        active_done.set(false);
+                        *sender_done.borrow_mut() = None;
+                        close_done.set_sensitive(true);
+                        close_done.set_label("Close");
+                        acknowledged_done.set(false);
+                        let cancelled = error.to_ascii_lowercase().contains("cancelled");
+                        animate_label(
+                            &operation_done,
+                            if cancelled { "Installation cancelled" } else { "Installation stopped" },
+                            animations_enabled_next,
+                        );
+                        description_done.set_text(
+                            if cancelled {
+                                "The installer stopped. The target may be partially installed; inspect the logs before retrying."
+                            } else {
+                                "The backend reported an error. Review the details below before retrying."
+                            }
+                        );
                         error_done.set_text(&error);
-                        status_done.set_text("Installation failed. No success state has been reported.");
+                        install_views_done.set_visible_child_name("review");
+                        status_done.set_text(if cancelled {
+                            "Installation cancelled. No automatic rollback was performed."
+                        } else {
+                            "Installation failed. Review the logs and correct the problem before retrying."
+                        });
                         next_done.set_sensitive(true);
                         next_done.set_label("Retry");
                         back_done.set_sensitive(true);
@@ -1232,9 +1412,16 @@ fn build_ui(app: &Application) {
                     Err(mpsc::TryRecvError::Empty) => break,
                     Err(mpsc::TryRecvError::Disconnected) => {
                         animation_done.set(false);
+                        active_done.set(false);
+                        *sender_done.borrow_mut() = None;
+                        close_done.set_sensitive(true);
+                        close_done.set_label("Close");
+                        acknowledged_done.set(false);
                         operation_done.set_text("Installer process ended unexpectedly");
                         description_done.set_text("The GTK installer lost its connection to the backend.");
                         error_done.set_text("No completion response was received from aether-install-engine.");
+                        install_views_done.set_visible_child_name("review");
+                        status_done.set_text("Installer process ended unexpectedly. Check the logs.");
                         next_done.set_sensitive(true);
                         next_done.set_label("Retry");
                         back_done.set_sensitive(true);
