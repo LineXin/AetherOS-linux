@@ -1,16 +1,23 @@
 use gtk::prelude::*;
 use gtk::{
     Application, ApplicationWindow, Box as GtkBox, Button, CheckButton, ComboBoxText,
-    DrawingArea, Entry, Label, Orientation, PasswordEntry, PolicyType, ScrolledWindow,
-    Stack, StackTransitionType,
+    Entry, Label, Orientation, PasswordEntry, PolicyType, ProgressBar, ScrolledWindow,
+    Stack, StackTransitionType, TextView, Window,
 };
-use std::cell::Cell;
-use std::io::{BufRead, BufReader, Read, Write};
+use std::cell::{Cell, RefCell};
+use std::collections::BTreeMap;
+use std::io::{BufRead, BufReader, Write};
+use std::os::unix::process::CommandExt;
+use std::path::Path;
 use std::process::{Command, Stdio};
 use std::rc::Rc;
 use std::sync::mpsc;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
+
+extern "C" {
+    fn kill(pid: i32, signal: i32) -> i32;
+}
 
 const PAGES: [&str; 9] = [
     "welcome", "region", "keyboard", "desktop", "disk",
@@ -31,7 +38,20 @@ const STEP_TITLES: [&str; 9] = [
 
 enum InstallEvent {
     Stage(String),
+    Log(String),
     Finished(Result<(), String>),
+}
+
+enum InstallControl {
+    Cancel,
+}
+
+fn signal_process_group(process_id: u32, signal: i32) {
+    unsafe {
+        // The pkexec process is started in its own process group. Its engine
+        // and child commands inherit that group, so cancellation reaches all.
+        let _ = kill(-(process_id as i32), signal);
+    }
 }
 
 fn apply_styles() {
@@ -105,6 +125,154 @@ fn text_entry(page: &GtkBox, title: &str, placeholder: &str) -> Entry {
     entry
 }
 
+fn available_locales() -> Vec<(String, String)> {
+    let mut locales = BTreeMap::<String, String>::new();
+    if let Ok(contents) = std::fs::read_to_string("/usr/share/i18n/SUPPORTED") {
+        for line in contents.lines() {
+            let mut fields = line.split_whitespace();
+            let Some(locale) = fields.next() else { continue; };
+            let Some(encoding) = fields.next() else { continue; };
+            if !encoding.eq_ignore_ascii_case("UTF-8")
+                || !locale.to_ascii_lowercase().contains("utf-8")
+            {
+                continue;
+            }
+            let label = locale
+                .replace('_', " / ")
+                .replace(".UTF-8", " (UTF-8)")
+                .replace(".utf8", " (UTF-8)");
+            locales.insert(locale.to_string(), format!("{label}"));
+        }
+    }
+    if locales.is_empty() {
+        locales.insert("C.UTF-8".into(), "C.UTF-8".into());
+    }
+    locales.into_iter().collect()
+}
+
+fn available_timezones() -> Vec<(String, String)> {
+    let output = Command::new("timedatectl")
+        .args(["list-timezones", "--no-pager"])
+        .output();
+    let mut zones = output
+        .ok()
+        .filter(|result| result.status.success())
+        .map(|result| {
+            String::from_utf8_lossy(&result.stdout)
+                .lines()
+                .map(str::trim)
+                .filter(|line| !line.is_empty())
+                .map(str::to_string)
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+
+    if zones.is_empty() {
+        collect_zoneinfo(Path::new("/usr/share/zoneinfo"), "", &mut zones);
+    }
+    zones.sort();
+    zones.dedup();
+    zones.into_iter().map(|zone| (zone.clone(), zone)).collect()
+}
+
+fn collect_zoneinfo(directory: &Path, prefix: &str, zones: &mut Vec<String>) {
+    let Ok(entries) = std::fs::read_dir(directory) else { return; };
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().to_string();
+        if matches!(name.as_str(), "posix" | "right" | "localtime" | "posixrules" | "leapseconds" | "tzdata.zi" | "zone.tab" | "zone1970.tab" | "iso3166.tab" | "Factory") {
+            continue;
+        }
+        let path = entry.path();
+        let relative = if prefix.is_empty() { name.clone() } else { format!("{prefix}/{name}") };
+        if path.is_dir() {
+            collect_zoneinfo(&path, &relative, zones);
+        } else if path.is_file() {
+            zones.push(relative);
+        }
+    }
+}
+
+fn current_timezone(zones: &[(String, String)]) -> Option<String> {
+    let timedatectl = Command::new("timedatectl")
+        .args(["show", "-p", "Timezone", "--value"])
+        .output()
+        .ok()
+        .filter(|result| result.status.success())
+        .map(|result| String::from_utf8_lossy(&result.stdout).trim().to_string());
+    let timezone_file = std::fs::read_to_string("/etc/timezone").ok().map(|s| s.trim().to_string());
+    timedatectl
+        .filter(|value| zones.iter().any(|(id, _)| id == value))
+        .or_else(|| timezone_file.filter(|value| zones.iter().any(|(id, _)| id == value)))
+        .or_else(|| zones.first().map(|(id, _)| id.clone()))
+}
+
+fn available_keyboard_layouts() -> Vec<(String, String)> {
+    let mut layouts = BTreeMap::<String, String>::new();
+    for path in ["/usr/share/X11/xkb/rules/base.lst", "/usr/share/X11/xkb/rules/evdev.lst"] {
+        let Ok(contents) = std::fs::read_to_string(path) else { continue; };
+        let mut in_layout_section = false;
+        for line in contents.lines() {
+            let line = line.trim();
+            if line.starts_with("! ") {
+                in_layout_section = line == "! layout";
+                continue;
+            }
+            if !in_layout_section || line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let mut fields = line.split_whitespace();
+            let Some(id) = fields.next() else { continue; };
+            let description = fields.collect::<Vec<_>>().join(" ");
+            layouts.entry(id.to_string()).or_insert_with(|| {
+                if description.is_empty() { id.to_string() } else { format!("{description} ({id})") }
+            });
+        }
+        if !layouts.is_empty() {
+            break;
+        }
+    }
+    layouts.into_iter().collect()
+}
+
+fn current_keyboard(layouts: &[(String, String)]) -> Option<String> {
+    let configured = std::fs::read_to_string("/etc/default/keyboard").ok().and_then(|contents| {
+        contents.lines().find_map(|line| {
+            let (key, value) = line.split_once('=')?;
+            if key.trim() == "XKBLAYOUT" {
+                Some(value.trim().trim_matches('"').split(',').next().unwrap_or("").to_string())
+            } else {
+                None
+            }
+        })
+    });
+    configured
+        .filter(|value| layouts.iter().any(|(id, _)| id == value))
+        .or_else(|| layouts.first().map(|(id, _)| id.clone()))
+}
+
+fn combo_from_items(
+    page: &GtkBox,
+    title: &str,
+    items: &[(String, String)],
+    preferred: Option<String>,
+) -> ComboBoxText {
+    page.append(&field_label(title));
+    let widget = ComboBoxText::new();
+    widget.add_css_class("field-input");
+    widget.set_hexpand(true);
+    for (id, label) in items {
+        widget.append(Some(id), label);
+    }
+    let selected_id = preferred
+        .filter(|preferred| items.iter().any(|(id, _)| id == preferred))
+        .or_else(|| items.first().map(|(id, _)| id.clone()));
+    if let Some(id) = selected_id {
+        widget.set_active_id(Some(&id));
+    }
+    page.append(&widget);
+    widget
+}
+
 fn detected_disks() -> Vec<String> {
     let output = Command::new("lsblk")
         .args(["-J", "-o", "NAME,SIZE,TYPE,MODEL"])
@@ -141,7 +309,6 @@ struct Selections {
     manual: CheckButton,
     root_partition: Entry,
     efi_partition: Entry,
-    confirmation: Entry,
     disk_status: Label,
     username: Entry,
     hostname: Entry,
@@ -151,6 +318,71 @@ struct Selections {
 
 fn selected(widget: &ComboBoxText) -> String {
     widget.active_text().map(|v| v.to_string()).unwrap_or_default()
+}
+
+fn selected_id(widget: &ComboBoxText) -> String {
+    widget.active_id().map(|value| value.to_string()).unwrap_or_default()
+}
+
+fn show_acknowledgement_dialog(
+    parent: &ApplicationWindow,
+    title: &str,
+    message: &str,
+    acknowledgement: &str,
+    accept_label: &str,
+    on_accept: impl Fn() + 'static,
+) {
+    let dialog = Window::builder()
+        .title(title)
+        .transient_for(parent)
+        .modal(true)
+        .default_width(490)
+        .resizable(false)
+        .build();
+
+    let content = GtkBox::new(Orientation::Vertical, 14);
+    content.set_margin_top(22);
+    content.set_margin_bottom(20);
+    content.set_margin_start(22);
+    content.set_margin_end(22);
+    content.add_css_class("confirmation-dialog");
+
+    let title_label = heading(title);
+    let message_label = paragraph(message);
+    message_label.add_css_class("warning-body");
+    let acknowledge = CheckButton::with_label(acknowledgement);
+    acknowledge.add_css_class("confirmation-check");
+
+    let actions = GtkBox::new(Orientation::Horizontal, 10);
+    actions.set_halign(gtk::Align::End);
+    let cancel = Button::with_label("Go back");
+    cancel.add_css_class("secondary-action");
+    let accept = Button::with_label(accept_label);
+    accept.add_css_class("primary-action");
+    accept.set_sensitive(false);
+
+    let accept_for_toggle = accept.clone();
+    acknowledge.connect_toggled(move |check| {
+        accept_for_toggle.set_sensitive(check.is_active());
+    });
+
+    let dialog_for_cancel = dialog.clone();
+    cancel.connect_clicked(move |_| dialog_for_cancel.close());
+
+    let dialog_for_accept = dialog.clone();
+    accept.connect_clicked(move |_| {
+        dialog_for_accept.close();
+        on_accept();
+    });
+
+    actions.append(&cancel);
+    actions.append(&accept);
+    content.append(&title_label);
+    content.append(&message_label);
+    content.append(&acknowledge);
+    content.append(&actions);
+    dialog.set_child(Some(&content));
+    dialog.present();
 }
 
 fn selected_desktop(selections: &Selections) -> String {
