@@ -2,9 +2,29 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 const TARGET: &str = "/mnt/aetheros-target";
 const SUITE: &str = "trixie";
+
+static CANCEL_REQUESTED: AtomicBool = AtomicBool::new(false);
+
+extern "C" fn handle_cancel_signal(_: i32) {
+    CANCEL_REQUESTED.store(true, Ordering::Relaxed);
+}
+
+fn install_cancel_handlers() {
+    unsafe {
+        // Linux signal numbers: SIGINT=2, SIGTERM=15. The handler only flips
+        // an atomic flag; normal Rust control flow performs MountGuard cleanup.
+        signal(2, Some(handle_cancel_signal));
+        signal(15, Some(handle_cancel_signal));
+    }
+}
+
+fn cancellation_requested() -> bool {
+    CANCEL_REQUESTED.load(Ordering::Relaxed)
+}
 
 // Machine-readable operation updates consumed by the GTK installer. These are
 // stage labels, not percentages: long-running commands remain indeterminate.
@@ -36,11 +56,16 @@ pub struct InstallConfig {
 }
 
 fn run(program: &str, args: &[&str]) -> Result<(), String> {
+    if cancellation_requested() {
+        return Err("Installation cancelled by the user.".into());
+    }
     let status = Command::new(program)
         .args(args)
         .status()
         .map_err(|e| format!("Could not start {program}: {e}"))?;
-    if status.success() {
+    if cancellation_requested() {
+        Err("Installation cancelled by the user.".into())
+    } else if status.success() {
         Ok(())
     } else {
         Err(format!("{program} exited with status {status}"))
@@ -48,10 +73,16 @@ fn run(program: &str, args: &[&str]) -> Result<(), String> {
 }
 
 fn output(program: &str, args: &[&str]) -> Result<String, String> {
+    if cancellation_requested() {
+        return Err("Installation cancelled by the user.".into());
+    }
     let result = Command::new(program)
         .args(args)
         .output()
         .map_err(|e| format!("Could not start {program}: {e}"))?;
+    if cancellation_requested() {
+        return Err("Installation cancelled by the user.".into());
+    }
     if !result.status.success() {
         return Err(format!("{program} failed: {}", String::from_utf8_lossy(&result.stderr)));
     }
@@ -63,6 +94,53 @@ fn safe_device(value: &str) -> bool {
         && value.len() > 5
         && value.chars().all(|c| c.is_ascii_alphanumeric() || c == '/' || c == '_' || c == '-' || c == '.')
         && !value.contains("..")
+}
+
+fn supported_locale(locale: &str) -> bool {
+    if locale.is_empty()
+        || locale.contains("..")
+        || !locale.chars().all(|c| c.is_ascii_alphanumeric() || "_-.@".contains(c))
+    {
+        return false;
+    }
+    if locale == "C.UTF-8" {
+        return true;
+    }
+    fs::read_to_string("/usr/share/i18n/SUPPORTED")
+        .map(|supported| {
+            supported.lines().any(|line| {
+                line.split_whitespace().next() == Some(locale)
+                    && line.split_whitespace().nth(1).map(|encoding| encoding.eq_ignore_ascii_case("UTF-8")).unwrap_or(false)
+            })
+        })
+        .unwrap_or(false)
+}
+
+fn supported_keyboard_layout(layout: &str) -> bool {
+    if layout.is_empty()
+        || !layout.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    {
+        return false;
+    }
+    for path in ["/usr/share/X11/xkb/rules/base.lst", "/usr/share/X11/xkb/rules/evdev.lst"] {
+        let Ok(contents) = fs::read_to_string(path) else { continue; };
+        let mut in_layout_section = false;
+        for line in contents.lines() {
+            let line = line.trim();
+            if line.starts_with("! ") {
+                in_layout_section = line == "! layout";
+                continue;
+            }
+            if in_layout_section {
+                if let Some(candidate) = line.split_whitespace().next() {
+                    if candidate == layout {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+    false
 }
 
 fn validate_identity(config: &InstallConfig) -> Result<(), String> {
@@ -86,13 +164,13 @@ fn validate_identity(config: &InstallConfig) -> Result<(), String> {
     if !["XFCE", "GNOME", "i3"].contains(&config.desktop.as_str()) {
         return Err("Unsupported desktop selection.".into());
     }
-    if !["en_US.UTF-8", "ru_RU.UTF-8", "kk_KZ.UTF-8"].contains(&config.locale.as_str()) {
-        return Err("Unsupported locale selection.".into());
+    if !supported_locale(&config.locale) {
+        return Err("Unsupported locale selection. Choose a UTF-8 locale available in /usr/share/i18n/SUPPORTED.".into());
     }
-    if !["us", "ru", "kz"].contains(&config.keyboard.as_str()) {
-        return Err("Unsupported keyboard layout.".into());
+    if !supported_keyboard_layout(&config.keyboard) {
+        return Err("Unsupported keyboard layout. Choose a layout listed in the system XKB rules.".into());
     }
-    if config.timezone.is_empty() || config.timezone.contains("..") || !config.timezone.chars().all(|c| c.is_ascii_alphanumeric() || c == '/' || c == '_' || c == '-') || !Path::new("/usr/share/zoneinfo").join(&config.timezone).is_file() {
+    if config.timezone.is_empty() || config.timezone.contains("..") || !config.timezone.chars().all(|c| c.is_ascii_alphanumeric() || c == '/' || c == '_' || c == '-' || c == '+') || !Path::new("/usr/share/zoneinfo").join(&config.timezone).is_file() {
         return Err("Selected time zone does not exist in /usr/share/zoneinfo.".into());
     }
     Ok(())
@@ -108,6 +186,10 @@ fn require_root() -> Result<(), String> {
 // Kept as a tiny FFI call so the engine does not need another Rust dependency.
 extern "C" {
     fn getuid() -> u32;
+    fn signal(
+        signal: i32,
+        handler: Option<extern "C" fn(i32)>,
+    ) -> Option<extern "C" fn(i32)>;
 }
 fn libc_getuid() -> u32 {
     unsafe { getuid() }
@@ -452,10 +534,14 @@ fi
 }
 
 pub fn execute(config: InstallConfig) -> Result<(), String> {
+    install_cancel_handlers();
     report_progress("Checking installation requirements");
     require_root()?;
     validate_identity(&config)?;
     let online = internet_available();
+    if cancellation_requested() {
+        return Err("Installation cancelled by the user.".into());
+    }
     if !online {
         check_offline_source(&config.desktop)?;
         eprintln!("No internet connection. Continuing with the AetherOS live system already on this ISO.");
