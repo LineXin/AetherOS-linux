@@ -9,9 +9,9 @@ A Debian-based Linux distribution featuring a custom system identity, **XFCE**, 
 - **Custom Identity** — Branded `os-release`, `lsb-release`, custom GRUB theme, Plymouth boot splash, `/etc/issue`, and `aetheros` hostname integrated directly into the live squashfs root.
 - **XFCE, GNOME & i3 Editions** — Pre-configured XFCE, GNOME (with AppIndicator, Dash2Dock Lite, and Blur My Shell), and i3 tiling desktop editions.
 - **AetherHub (GTK4)** — Native Rust/GTK4 settings and system control center (`aetherhub`) included in the GNOME edition.
-- **Bilingual Welcome & Installer** — EN/RU welcome screen (`aetheros-welcome`) and AetherOS-branded Calamares graphical installer.
+- **Aether Installer** — Native Rust + GTK4 installer with a Material 3 Expressive interface, Clean Install, Dual Boot, and Manual partitioning modes.
 - **Laptop Hardware Support** — Built-in Intel/Realtek/Atheros/Broadcom Wi-Fi & Bluetooth firmware, Intel SOF/SST audio, and power management tools.
-- **Automated CI Releases** — GitHub Actions builds AMD64 and ARM64 Live ISOs, publishes direct `.iso` files (splitting into `.part-*` only when an image exceeds 1,900 MiB), and generates `SHA256SUMS`.
+- **Automated CI Releases** — GitHub Actions builds AMD64 and ARM64 Live ISOs for XFCE, GNOME, and i3, publishes direct `.iso` files (splitting into `.part-*` only when an image exceeds 1,900 MiB), and generates `SHA256SUMS`.
 
 ---
 
@@ -33,14 +33,14 @@ A Debian-based Linux distribution featuring a custom system identity, **XFCE**, 
 
 ## Downloading a Release ISO
 
-1. Download `AetherOS-13.8.0-<ARCH>-<EDITION>.iso` (`ARCH` is `amd64` or `arm64`; `EDITION` is `XFCE`, `GNOME`, or `i3`) and `SHA256SUMS` from the [Releases](../../releases) page.
+1. Download `AetherOS-2.0.0-<ARCH>-<EDITION>.iso` (`ARCH` is `amd64` or `arm64`; `EDITION` is `XFCE`, `GNOME`, or `i3`) and `SHA256SUMS` from the [Releases](../../releases) page.
 2. Verify the checksum:
 
 ```bash
 sha256sum --ignore-missing -c SHA256SUMS
 ```
 
-*(If an edition exceeds 1,900 MiB and is split into `.iso.part-*` files, reconstruct it first with `cat AetherOS-13.8.0-<ARCH>-<EDITION>.iso.part-* > AetherOS-13.8.0-<ARCH>-<EDITION>.iso` or `bash scripts/join-release-iso.sh`.)*
+*(If an edition exceeds 1,900 MiB and is split into `.iso.part-*` files, reconstruct it first with `cat AetherOS-2.0.0-<ARCH>-<EDITION>.iso.part-* > AetherOS-2.0.0-<ARCH>-<EDITION>.iso` or `bash scripts/join-release-iso.sh`.)*
 
 3. The ARM64 editions boot via UEFI only. Use a UEFI-capable arm64 board or VM (for example QEMU `-machine virt` with EDK2 firmware). AMD64 editions support both BIOS and UEFI.
 
@@ -64,7 +64,7 @@ bash scripts/build.sh i3
 AETHEROS_ARCH=arm64 bash scripts/build.sh xfce
 ```
 
-The resulting `.iso` (or split parts) and `SHA256SUMS` will be written to `output/` as `AetherOS-13.8.0-<ARCH>-<EDITION>.iso`.
+The resulting `.iso` (or split parts) and `SHA256SUMS` will be written to `output/` as `AetherOS-2.0.0-<ARCH>-<EDITION>.iso`.
 
 ---
 

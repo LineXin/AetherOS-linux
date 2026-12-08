@@ -6,7 +6,7 @@ on:
         description: "GitHub Release tag (example: v0.1.0)"
         required: true
         type: string
-        default: "v0.1.0"
+        default: "v2.0.0"
       desktop_environment:
         description: "Desktop environment to build"
         required: true
@@ -76,11 +76,11 @@ jobs:
         run: |
           ARCH="${{ inputs.architecture || 'amd64' }}"
           test -s output/SHA256SUMS
-          test -n "$(find output -maxdepth 1 -name "AetherOS-13.8.0-${ARCH}-*.iso*" -print -quit)"
+          test -n "$(find output -maxdepth 1 -name "AetherOS-2.0.0-${ARCH}-*.iso*" -print -quit)"
           while IFS= read -r asset; do
             size=$(stat -c '%s' "$asset")
             test "$size" -lt 2000000000
-          done < <(find output -maxdepth 1 -name "AetherOS-13.8.0-${ARCH}-*.iso*" -type f)
+          done < <(find output -maxdepth 1 -name "AetherOS-2.0.0-${ARCH}-*.iso*" -type f)
       - name: Prepare release description
         run: |
           cp RELEASE_NOTES.md output/RELEASE_NOTES.md
