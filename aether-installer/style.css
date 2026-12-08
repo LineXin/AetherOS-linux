@@ -439,3 +439,162 @@ button.text-action:hover {
   border-top: 1px solid #252e36;
   padding-top: 12px;
 }
+
+
+/* Compact layout for standard 1280x800 QEMU displays */
+.brand-mark {
+  min-width: 36px;
+  min-height: 36px;
+  font-size: 20px;
+  border-radius: 13px;
+}
+
+.sidebar {
+  padding: 13px 10px;
+  border-radius: 22px;
+}
+
+.sidebar-heading {
+  margin: 2px 7px 5px;
+}
+
+.step-row {
+  padding: 6px 8px;
+}
+
+.step-marker {
+  min-width: 26px;
+  min-height: 26px;
+  font-size: 9px;
+}
+
+.step-caption {
+  font-size: 11px;
+}
+
+.page-heading {
+  font-size: 25px;
+}
+
+.page-copy {
+  font-size: 13px;
+}
+
+.hero-card {
+  padding: 20px;
+  border-radius: 23px;
+}
+
+.hero-title {
+  font-size: 29px;
+}
+
+.surface-card {
+  padding: 15px;
+  border-radius: 20px;
+}
+
+checkbutton.choice-card {
+  padding: 10px 13px;
+  font-size: 12px;
+  border-radius: 15px;
+}
+
+entry,
+passwordentry,
+combobox,
+combobox button {
+  min-height: 20px;
+  padding: 7px 10px;
+  border-radius: 13px;
+}
+
+.progress-view {
+  padding: 18px;
+  border-radius: 22px;
+}
+
+.progress-title {
+  font-size: 23px;
+}
+
+.progress-operation {
+  font-size: 13px;
+}
+
+button {
+  padding: 8px 16px;
+  min-height: 19px;
+}
+
+button.primary-action {
+  padding-left: 21px;
+  padding-right: 21px;
+}
+
+.footer {
+  padding-top: 8px;
+}
+
+progressbar.install-progress {
+  min-height: 14px;
+}
+
+progressbar.install-progress trough {
+  min-height: 11px;
+  background-color: #343e47;
+  border-radius: 999px;
+}
+
+progressbar.install-progress progress {
+  min-height: 11px;
+  background-color: @aether_primary;
+  border-radius: 999px;
+  transition: all 220ms ease;
+}
+
+button.logs-toggle {
+  background-color: transparent;
+  border-color: transparent;
+  color: #f39a7c;
+  padding: 5px 9px;
+  min-height: 16px;
+  font-size: 11px;
+}
+
+button.logs-toggle:hover {
+  background-color: alpha(@aether_primary, 0.10);
+  border-color: transparent;
+}
+
+.logs-panel {
+  background-color: #13191f;
+  border: 1px solid #303a43;
+  border-radius: 14px;
+  padding: 7px;
+}
+
+textview.installer-logs,
+textview.installer-logs text {
+  background-color: #13191f;
+  color: #c9d1d8;
+  font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace;
+  font-size: 10px;
+}
+
+.confirmation-dialog {
+  background-color: #1c242c;
+  border: 1px solid #39444e;
+  border-radius: 22px;
+}
+
+.confirmation-dialog .warning-body {
+  color: #d3d9de;
+  font-size: 13px;
+}
+
+.confirmation-check {
+  background-color: alpha(@aether_primary, 0.08);
+  border-radius: 13px;
+  padding: 10px 12px;
+}

@@ -11,9 +11,10 @@ A native Rust + GTK4 installer for AetherOS.
   - **Clean:** creates a GPT layout with a 512 MiB EFI System Partition and an ext4 root partition. The entire selected disk is erased.
   - **Dual Boot:** uses a dedicated Linux root partition that the user has already created, and reuses an existing EFI System Partition. GRUB runs `os-prober` to look for other operating systems.
   - **Manual:** lets the user specify an existing root partition and EFI partition. Both must belong to the same physical disk.
-- Typed destructive-operation confirmation:
-  - Clean: `ERASE /dev/DEVICE`
-  - Dual Boot / Manual: `FORMAT /dev/ROOT_PARTITION`
+- A final destructive-operation acknowledgement dialog before installation:
+  - Clean: identifies the whole disk that will be erased.
+  - Dual Boot / Manual: identifies the root partition that will be formatted and confirms the EFI partition is reused.
+  - Requires an explicit checkbox acknowledgement; the engine's existing confirmation validation remains in place.
 - Administrator authorization through `pkexec`.
 - Debian 13 base installation through `debootstrap` when online.
 - Offline mode copies the live AetherOS filesystem to the target with `rsync`, but only when the selected desktop and required boot tools are present in the ISO.
@@ -23,11 +24,17 @@ A native Rust + GTK4 installer for AetherOS.
 
 ## Interface and progress reporting
 
-The GTK4 wizard uses an AetherOS-specific Material 3 Expressive visual system: a dark slate surface hierarchy, the existing orange brand accent, a persistent nine-step navigation rail, rounded selection cards, and animated page/component states. The installation activity indicator is rendered with Cairo in a GTK4 DrawingArea; it is indeterminate by design because the engine reports operation changes rather than byte-level or percentage completion.
+The GTK4 wizard uses an AetherOS-specific Material 3 Expressive visual system: a dark slate surface hierarchy, the existing orange brand accent, a persistent nine-step navigation rail, rounded selection cards, and animated page/component states. Pages size to their content rather than inheriting the height of the tallest wizard page; longer pages use a bounded scroll area. The default window size is tuned for 1280×800 displays.
 
-The privileged engine emits flushed `AETHER_PROGRESS:<stage>` lines on standard output at meaningful operation boundaries. The GUI consumes these events while the backend runs in a worker thread. These are operation labels, not estimates of elapsed work or invented percentages. Existing command-line arguments and the installation mode contract are unchanged.
+Language choices are populated from the live system's UTF-8 entries in `/usr/share/i18n/SUPPORTED`, time zones from `timedatectl` (with a `/usr/share/zoneinfo` fallback), and keyboard layouts from the installed XKB rules. The privileged engine validates the selected locale and keyboard layout against the same system data.
 
-GTK animation follows the desktop `gtk-enable-animations` setting. The progress animation is only active during installation, and its drawing callback does not perform I/O or block the GTK main loop.
+The installation screen uses GTK's native indeterminate progress bar because the backend does not expose reliable byte-level or percentage completion. The engine emits flushed `AETHER_PROGRESS:<stage>` lines at real operation boundaries, while stdout and stderr are streamed to an expandable **Show logs** panel.
+
+Before installation, a final acknowledgement dialog identifies the disk or root partition that will be erased/formatted and states that users are responsible for backups and target selection. The engine retains its confirmation-token validation; the GUI generates the token only after the explicit acknowledgement.
+
+During installation, **Cancel** asks the backend to stop its process group. The engine handles SIGTERM in normal control flow so its mount guard can attempt to unmount temporary filesystems. Cancellation can still leave a partially installed target; it does not restore data already formatted or overwritten.
+
+GTK transitions follow the desktop animation preference. The progress indicator runs only during installation and does not perform I/O on the GTK main thread.
 
 ## Important limitations
 
