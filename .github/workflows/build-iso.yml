@@ -122,14 +122,15 @@ jobs:
           sudo apt-get clean
           df -h
 
-      - name: Cache cargo registry
-        uses: actions/cache@v4
+      - name: Restore cargo registry cache
+        id: cargo-cache
+        uses: actions/cache/restore@v4
         with:
           path: ~/.cargo-cache
           # Static key on purpose: hashFiles('**/Cargo.lock') failed workflow
           # validation ("Fail to hash files under directory") and the repo has no
           # tracked Cargo.lock anyway; the registry cache is additive.
-          key: cargo-${{ matrix.arch }}-v1
+          key: cargo-${{ matrix.arch }}-${{ matrix.edition }}-v1
           restore-keys: |
             cargo-${{ matrix.arch }}-
 
@@ -161,7 +162,20 @@ jobs:
             debian:trixie \
             bash -c "apt-get update && apt-get install -y --no-install-recommends curl ca-certificates python3 live-build debootstrap squashfs-tools xorriso $BOOT_PKGS rustc cargo libgtk-4-dev pkg-config && bash $SCRIPT \"\$AETHEROS_DE\" \"\$AETHEROS_ARCH\""
           sudo chown -R "$(id -u):$(id -g)" output || true
+          # The container writes this cache as root; hand it back to the runner
+          # so the cache save below can read it.
+          sudo chown -R "$(id -u):$(id -g)" "$HOME/.cargo-cache" || true
           df -h
+
+      - name: Save cargo registry cache
+        # A cache-upload failure must never fail the build: this post step used
+        # to fail the whole matrix job and skip the release.
+        if: always() && steps.cargo-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cargo-cache
+          key: cargo-${{ matrix.arch }}-${{ matrix.edition }}-v1
 
       - name: Upload build log
         if: always()
