@@ -70,7 +70,7 @@ jobs:
         run: |
           mkdir -p test-iso
           DE_UPPER=$(echo "${{ inputs.desktop_environment }}" | tr '[:lower:]' '[:upper:]')
-          ISO_NAME="AetherOS-13.8.0-amd64-${DE_UPPER}.iso"
+          ISO_NAME="AetherOS-2.0.0-amd64-${DE_UPPER}.iso"
           if [ -f "output/${ISO_NAME}" ]; then
             mv "output/${ISO_NAME}" test-iso/test.iso
           else
