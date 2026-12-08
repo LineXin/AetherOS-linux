@@ -689,6 +689,7 @@ fn build_ui(app: &Application) {
     let efi_partition = text_entry(&disk_page, "Existing EFI System Partition", "Example: /dev/sda1");
     let disk_status = paragraph("");
     disk_status.add_css_class("status-message");
+    disk_status.set_visible(false);
     disk_page.append(&disk_status);
     let disk_note = paragraph("The EFI partition is reused and is never formatted in Dual Boot or Manual mode. The selected Linux root partition will be formatted.");
     disk_note.add_css_class("muted-note");
@@ -1091,9 +1092,13 @@ fn build_ui(app: &Application) {
         if index != 7 {
             if index == 4 {
                 match resolve_target(&selections_next) {
-                    Ok(_) => selections_next.disk_status.set_text(""),
+                    Ok(_) => {
+                        selections_next.disk_status.set_text("");
+                        selections_next.disk_status.set_visible(false);
+                    },
                     Err(error) => {
                         selections_next.disk_status.set_text(&error);
+                        selections_next.disk_status.set_visible(true);
                         return;
                     }
                 }
