@@ -126,7 +126,10 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cargo-cache
-          key: cargo-${{ matrix.arch }}-${{ hashFiles('**/Cargo.lock') }}
+          # Static key on purpose: hashFiles('**/Cargo.lock') failed workflow
+          # validation ("Fail to hash files under directory") and the repo has no
+          # tracked Cargo.lock anyway; the registry cache is additive.
+          key: cargo-${{ matrix.arch }}-v1
           restore-keys: |
             cargo-${{ matrix.arch }}-
 
