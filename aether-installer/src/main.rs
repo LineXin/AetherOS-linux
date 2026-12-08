@@ -329,6 +329,7 @@ fn show_acknowledgement_dialog(
     title: &str,
     message: &str,
     acknowledgement: &str,
+    cancel_label: &str,
     accept_label: &str,
     on_accept: impl Fn() + 'static,
 ) {
@@ -355,7 +356,7 @@ fn show_acknowledgement_dialog(
 
     let actions = GtkBox::new(Orientation::Horizontal, 10);
     actions.set_halign(gtk::Align::End);
-    let cancel = Button::with_label("Go back");
+    let cancel = Button::with_label(cancel_label);
     cancel.add_css_class("secondary-action");
     let accept = Button::with_label(accept_label);
     accept.add_css_class("primary-action");
@@ -995,6 +996,7 @@ fn build_ui(app: &Application) {
             "Stop installation?",
             "Stopping now can leave the target system only partially installed. The installer will request a safe stop and attempt to unmount temporary filesystems, but data already formatted or overwritten cannot be restored.",
             "I understand that the target may be left partially installed.",
+            "Keep installing",
             "Stop installation",
             move || {
                 let sent = sender
@@ -1158,6 +1160,7 @@ fn build_ui(app: &Application) {
                 "One last check",
                 &message,
                 "I understand the risks and have backed up important data.",
+                "Go back",
                 "Continue to installation",
                 move || {
                     acknowledged.set(true);
