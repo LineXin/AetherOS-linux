@@ -5,4 +5,6 @@ output/
 __pycache__/
 aetherhub/target/
 aetheros-welcome/target/
+aether-installer/target/
+aether-installer/Cargo.lock
 build-lb/

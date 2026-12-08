@@ -29,7 +29,7 @@ terminal-border: "0"
   left = 0%
   width = 100%
   align = "center"
-  text = "Use ↑ / ↓ to select, Enter to boot, E to edit, C for console"
+  text = "Use Up/Down to select, Enter to boot, E to edit, C for console"
   color = "#8b837c"
   font = "Unifont Regular 14"
 }

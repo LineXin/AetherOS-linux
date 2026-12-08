@@ -16,8 +16,30 @@ case "$DE" in
     ;;
 esac
 
+ARCH="${AETHEROS_ARCH:-${2:-amd64}}"
+ARCH="$(printf '%s' "$ARCH" | tr '[:upper:]' '[:lower:]')"
+case "$ARCH" in
+  amd64|arm64) ;;
+  aarch64) ARCH="arm64" ;;
+  x86_64) ARCH="amd64" ;;
+  *)
+    echo "ERROR: Unsupported architecture '$ARCH'. Choose 'amd64' or 'arm64'." >&2
+    exit 2
+    ;;
+esac
+
 DE_UPPER="$(printf '%s' "$DE" | tr '[:lower:]' '[:upper:]')"
-ISO_NAME="AetherOS-${VERSION}-amd64-${DE_UPPER}.iso"
+ISO_NAME="AetherOS-${VERSION}-${ARCH}-${DE_UPPER}.iso"
+
+if [ "$ARCH" = "amd64" ]; then
+  COMMON_LIST="$ROOT/config/packages/common.txt"
+else
+  COMMON_LIST="$ROOT/config/packages/common.${ARCH}.txt"
+  if [ ! -f "$COMMON_LIST" ]; then
+    echo "ERROR: $COMMON_LIST is missing; cannot repack the ${ARCH} edition." >&2
+    exit 2
+  fi
+fi
 
 SUDO=""
 if [ "$(id -u)" -ne 0 ]; then
@@ -56,7 +78,7 @@ fi
 
 if [ -z "$ASSET_URLS" ]; then
   echo "No existing release found for $ISO_NAME; falling back to full live-build..."
-  exec bash "$ROOT/scripts/build.sh" "$DE"
+  exec bash "$ROOT/scripts/build.sh" "$DE" "$ARCH"
 fi
 
 if command -v cargo >/dev/null 2>&1 && [ -f "$ROOT/aetherhub/Cargo.toml" ]; then
@@ -99,11 +121,11 @@ echo "Overlaying config/includes.chroot/..."
 $SUDO cp -r --preserve=mode,timestamps "$ROOT/config/includes.chroot/." "$WORK/squashfs-root/"
 $SUDO mkdir -p "$WORK/squashfs-root/etc/aetheros"
 grep -vE '^(live-|calamares|gparted|testdisk|debootstrap|arch-install-scripts|squashfs-tools)' \
-  "$ROOT/config/packages/common.txt" | $SUDO tee "$WORK/squashfs-root/etc/aetheros/packages-base.txt" >/dev/null
+  "$COMMON_LIST" | $SUDO tee "$WORK/squashfs-root/etc/aetheros/packages-base.txt" >/dev/null
 
 # Install any newly added packages not yet present in the base squashfs
 PKGS_TO_INSTALL=""
-for listfile in "$ROOT/config/packages/common.txt" "$ROOT/config/packages/${DE}.txt"; do
+for listfile in "$COMMON_LIST" "$ROOT/config/packages/${DE}.txt"; do
   [ -f "$listfile" ] || continue
   while IFS= read -r pkg; do
     pkg="${pkg%%#*}"

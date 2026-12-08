@@ -38,7 +38,7 @@ GTK transitions follow the desktop animation preference. The progress indicator 
 
 ## Important limitations
 
-- **UEFI amd64 only.** Legacy BIOS installation is not implemented.
+- **UEFI only.** Legacy BIOS installation is not implemented. The installer selects the matching UEFI target at build time (`x86_64-efi` on amd64 ISOs, `arm64-efi` on arm64 ISOs).
 - Dual Boot does not shrink Windows partitions or create a new partition automatically. Create a dedicated Linux root partition in advance; select it in the installer. The EFI partition is reused and is not formatted.
 - Manual mode currently supports one ext4 root partition plus one existing FAT32 EFI partition. Separate /home and swap layouts are not implemented.
 - The root partition selected in Dual Boot or Manual mode is formatted as ext4. Do not select a partition containing files you want to keep.

@@ -16,6 +16,14 @@ on:
           - xfce
           - gnome
           - i3
+      architecture:
+        description: "CPU architecture to build"
+        required: true
+        type: choice
+        default: "amd64"
+        options:
+          - amd64
+          - arm64
       build_mode:
         description: "Build mode (fast_repack updates latest release; full_live_build builds from scratch)"
         required: true
@@ -31,15 +39,16 @@ permissions:
   contents: write
 jobs:
   build-and-release:
-    name: Build ${{ inputs.desktop_environment || 'xfce' }} and publish Release
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    name: Build ${{ inputs.desktop_environment || 'xfce' }} (${{ inputs.architecture || 'amd64' }}) and publish Release
+    runs-on: ${{ (inputs.architecture || 'amd64') == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 240
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
       - name: Build and split Live ISO in Debian Trixie container
         env:
           AETHEROS_DE: ${{ inputs.desktop_environment || 'xfce' }}
+          AETHEROS_ARCH: ${{ inputs.architecture || 'amd64' }}
           BUILD_MODE: ${{ inputs.build_mode || 'fast_repack' }}
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
@@ -48,23 +57,30 @@ jobs:
           if [ "$BUILD_MODE" = "full_live_build" ]; then
             SCRIPT="scripts/build.sh"
           fi
+          if [ "$AETHEROS_ARCH" = "arm64" ]; then
+            BOOT_PKGS="grub-efi-arm64-bin mtools dosfstools"
+          else
+            BOOT_PKGS="isolinux syslinux-common grub-pc-bin grub-efi-amd64-bin"
+          fi
           docker run --rm --privileged \
             -e AETHEROS_DE="$AETHEROS_DE" \
+            -e AETHEROS_ARCH="$AETHEROS_ARCH" \
             -e GH_TOKEN="$GH_TOKEN" \
             -e GITHUB_REPOSITORY="$GITHUB_REPOSITORY" \
             -v "${{ github.workspace }}:/workspace" \
             -w /workspace \
             debian:trixie \
-            bash -c "apt-get update && apt-get install -y curl python3 live-build debootstrap squashfs-tools xorriso isolinux syslinux-common grub-pc-bin grub-efi-amd64-bin rustc cargo libgtk-4-dev pkg-config && bash \"$SCRIPT\" \"\$AETHEROS_DE\""
+            bash -c "apt-get update && apt-get install -y curl python3 live-build debootstrap squashfs-tools xorriso $BOOT_PKGS rustc cargo libgtk-4-dev pkg-config && bash \"$SCRIPT\" \"\$AETHEROS_DE\" \"\$AETHEROS_ARCH\""
           sudo chown -R "$(id -u):$(id -g)" output
       - name: Verify release payload
         run: |
+          ARCH="${{ inputs.architecture || 'amd64' }}"
           test -s output/SHA256SUMS
-          test -n "$(find output -maxdepth 1 -name 'AetherOS-13.8.0-amd64-*.iso*' -print -quit)"
+          test -n "$(find output -maxdepth 1 -name "AetherOS-13.8.0-${ARCH}-*.iso*" -print -quit)"
           while IFS= read -r asset; do
             size=$(stat -c '%s' "$asset")
             test "$size" -lt 2000000000
-          done < <(find output -maxdepth 1 -name 'AetherOS-13.8.0-amd64-*.iso*' -type f)
+          done < <(find output -maxdepth 1 -name "AetherOS-13.8.0-${ARCH}-*.iso*" -type f)
       - name: Prepare release description
         run: |
           cp RELEASE_NOTES.md output/RELEASE_NOTES.md

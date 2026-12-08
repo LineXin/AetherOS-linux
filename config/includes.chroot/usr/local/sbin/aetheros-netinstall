@@ -26,8 +26,8 @@ cleanup_mounts() {
 }
 trap cleanup_mounts EXIT
 
-echo "Running debootstrap (Debian Trixie amd64)..."
-debootstrap --arch=amd64 --variant=minbase \
+echo "Running debootstrap (Debian Trixie $(dpkg --print-architecture))..."
+debootstrap --arch="$(dpkg --print-architecture)" --variant=minbase \
     --include=systemd-sysv,locales,sudo,dbus,network-manager,ca-certificates,gnupg,curl,wget,apt-transport-https,initramfs-tools \
     trixie "$TARGET" http://deb.debian.org/debian
 
@@ -45,12 +45,13 @@ mountpoint -q "$TARGET/sys" || mount --bind /sys "$TARGET/sys"
 mountpoint -q "$TARGET/dev" || mount --bind /dev "$TARGET/dev"
 mountpoint -q "$TARGET/dev/pts" || mount --bind /dev/pts "$TARGET/dev/pts"
 
+TARGET_ARCH="$(dpkg --print-architecture)"
 GRUB_PKG="grub-pc"
 if [ -d /sys/firmware/efi ]; then
-    GRUB_PKG="grub-efi-amd64"
+    GRUB_PKG="grub-efi-${TARGET_ARCH}"
 fi
 
-BASE_PKGS="linux-image-amd64 $GRUB_PKG os-prober efibootmgr"
+BASE_PKGS="linux-image-${TARGET_ARCH} $GRUB_PKG os-prober efibootmgr"
 if [ -f /etc/aetheros/packages-base.txt ]; then
     while IFS= read -r pkg; do
         pkg="${pkg%%#*}"

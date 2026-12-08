@@ -55,18 +55,27 @@ case "$SOURCE" in
         ;;
 esac
 
+TARGET_ARCH="$(chroot "$TARGET" dpkg --print-architecture 2>/dev/null || echo amd64)"
+case "$TARGET_ARCH" in
+    arm64) GRUB_EFI_TARGET="arm64-efi" ;;
+    *)     GRUB_EFI_TARGET="x86_64-efi" ;;
+esac
+
 if [ -d /sys/firmware/efi/efivars ]; then
-    say "installing grub-efi (uefi)"
-    DEBIAN_FRONTEND=noninteractive chroot "$TARGET" apt-get -y install grub-efi-amd64 \
-        || die "apt-get install grub-efi-amd64 failed"
+    say "installing grub-efi-${TARGET_ARCH} (uefi)"
+    DEBIAN_FRONTEND=noninteractive chroot "$TARGET" apt-get -y install "grub-efi-${TARGET_ARCH}" \
+        || die "apt-get install grub-efi-${TARGET_ARCH} failed"
     if mountpoint -q "$TARGET/boot/efi"; then
-        chroot "$TARGET" grub-install --target=x86_64-efi --efi-directory=/boot/efi \
+        chroot "$TARGET" grub-install --target="$GRUB_EFI_TARGET" --efi-directory=/boot/efi \
             --bootloader-id=AetherOS --recheck \
             || die "grub-install (efi) failed"
     else
         say "warning: $TARGET/boot/efi is not mounted, skipping grub-install (efi)"
     fi
 else
+    if [ "$TARGET_ARCH" != "amd64" ]; then
+        die "BIOS boot is only supported on amd64 (target arch: $TARGET_ARCH)"
+    fi
     say "installing grub-pc (bios)"
     [ -n "$BOOT_DISK" ] || die "cannot determine boot disk for grub-install (source: '${SOURCE:-unknown}')"
     say "boot disk: $BOOT_DISK"

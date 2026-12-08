@@ -16,8 +16,36 @@ case "$DE" in
     ;;
 esac
 
+ARCH="${AETHEROS_ARCH:-${2:-amd64}}"
+ARCH="$(printf '%s' "$ARCH" | tr '[:upper:]' '[:lower:]')"
+case "$ARCH" in
+  amd64|arm64) ;;
+  aarch64) ARCH="arm64" ;;
+  x86_64) ARCH="amd64" ;;
+  *)
+    echo "ERROR: Unsupported architecture '$ARCH'. Choose 'amd64' or 'arm64'." >&2
+    exit 2
+    ;;
+esac
+
+HOST_ARCH="$(uname -m)"
+case "$HOST_ARCH" in
+  x86_64) HOST_ARCH="amd64" ;;
+  aarch64) HOST_ARCH="arm64" ;;
+esac
+
+if [ "$ARCH" = "amd64" ]; then
+  COMMON_LIST="$ROOT/config/packages/common.txt"
+else
+  COMMON_LIST="$ROOT/config/packages/common.${ARCH}.txt"
+  if [ ! -f "$COMMON_LIST" ]; then
+    echo "ERROR: $COMMON_LIST is missing; cannot build the ${ARCH} edition." >&2
+    exit 2
+  fi
+fi
+
 DE_UPPER="$(printf '%s' "$DE" | tr '[:lower:]' '[:upper:]')"
-OUTPUT_NAME="AetherOS-${VERSION}-amd64-${DE_UPPER}.iso"
+OUTPUT_NAME="AetherOS-${VERSION}-${ARCH}-${DE_UPPER}.iso"
 OUTPUT_ISO="$OUT/$OUTPUT_NAME"
 
 SUDO=""
@@ -25,21 +53,29 @@ if [ "$(id -u)" -ne 0 ]; then
   SUDO="sudo"
 fi
 
-if command -v cargo >/dev/null 2>&1 && [ -f "$ROOT/aetherhub/Cargo.toml" ]; then
+BUILD_RUST_APPS=false
+if [ "$ARCH" = "$HOST_ARCH" ]; then
+  BUILD_RUST_APPS=true
+else
+  echo "WARNING: building $ARCH on $HOST_ARCH; native Rust applications are not compiled." >&2
+  echo "         Build inside an $ARCH container/runner (as the CI workflows do)." >&2
+fi
+
+if [ "$BUILD_RUST_APPS" = true ] && command -v cargo >/dev/null 2>&1 && [ -f "$ROOT/aetherhub/Cargo.toml" ]; then
   echo "Building AetherHub (Rust + GTK4)..."
   cargo build --release --manifest-path "$ROOT/aetherhub/Cargo.toml"
   install -D -m 0755 "$ROOT/aetherhub/target/release/aetherhub" \
     "$ROOT/config/includes.chroot/usr/local/bin/aetherhub"
 fi
 
-if command -v cargo >/dev/null 2>&1 && [ -f "$ROOT/aetheros-welcome/Cargo.toml" ]; then
+if [ "$BUILD_RUST_APPS" = true ] && command -v cargo >/dev/null 2>&1 && [ -f "$ROOT/aetheros-welcome/Cargo.toml" ]; then
   echo "Building AetherOS Welcome (Rust + GTK4)..."
   cargo build --release --manifest-path "$ROOT/aetheros-welcome/Cargo.toml"
   install -D -m 0755 "$ROOT/aetheros-welcome/target/release/aetheros-welcome" \
     "$ROOT/config/includes.chroot/usr/local/bin/aetheros-welcome"
 fi
 
-if command -v cargo >/dev/null 2>&1 && [ -f "$ROOT/aether-installer/Cargo.toml" ]; then
+if [ "$BUILD_RUST_APPS" = true ] && command -v cargo >/dev/null 2>&1 && [ -f "$ROOT/aether-installer/Cargo.toml" ]; then
   echo "Building Aether Installer (Rust + GTK4)..."
   cargo build --release --manifest-path "$ROOT/aether-installer/Cargo.toml"
   install -D -m 0755 "$ROOT/aether-installer/target/release/aether-installer" \
@@ -61,17 +97,23 @@ rm -rf config auto local
 cp -a "$ROOT/config" "$BUILD_DIR/config"
 mkdir -p "$BUILD_DIR/config/includes.chroot/etc/aetheros"
 grep -vE '^(live-|gparted|testdisk|debootstrap|arch-install-scripts|squashfs-tools)' \
-  "$ROOT/config/packages/common.txt" > "$BUILD_DIR/config/includes.chroot/etc/aetheros/packages-base.txt"
-cp -f "$ROOT/config/packages/common.txt" "$BUILD_DIR/config/package-lists/common.list.chroot"
+  "$COMMON_LIST" > "$BUILD_DIR/config/includes.chroot/etc/aetheros/packages-base.txt"
+cp -f "$COMMON_LIST" "$BUILD_DIR/config/package-lists/common.list.chroot"
 cp -f "$ROOT/config/packages/${DE}.txt" "$BUILD_DIR/config/package-lists/desktop.list.chroot"
 cp -f "$ROOT/config/packages/${DE}.txt" "$BUILD_DIR/config/includes.chroot/etc/aetheros/desktop-packages.txt"
 
 export MKSQUASHFS_OPTIONS="-b 1M -processors $(nproc)"
 
+LB_ARCH_ARGS=(--architectures "$ARCH")
+if [ "$ARCH" = "arm64" ]; then
+  # ARM64 uses UEFI only: there is no BIOS/isolinux/syslinux path.
+  LB_ARCH_ARGS+=(--bootloaders grub-efi --linux-flavours arm64)
+fi
+
 lb config \
   --mode debian \
   --distribution trixie \
-  --architectures amd64 \
+  "${LB_ARCH_ARGS[@]}" \
   --archive-areas "main contrib non-free-firmware" \
   --mirror-bootstrap "http://deb.debian.org/debian" \
   --mirror-chroot "http://deb.debian.org/debian" \
@@ -117,4 +159,4 @@ else
   echo "$OUTPUT_NAME is under 1900 MiB (${ISO_SIZE} bytes); keeping single .iso file."
 fi
 
-echo "AetherOS ${DE_UPPER} Live ISO is ready."
+echo "AetherOS ${DE_UPPER} ${ARCH} Live ISO is ready."

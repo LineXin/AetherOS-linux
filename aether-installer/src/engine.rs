@@ -7,6 +7,41 @@ use std::sync::atomic::{AtomicBool, Ordering};
 const TARGET: &str = "/mnt/aetheros-target";
 const SUITE: &str = "trixie";
 
+// The installer is shipped for amd64 and arm64 Live ISOs. Keep the Debian
+// architecture and UEFI bootloader names in sync with the binary that is
+// actually running instead of hard-coding x86_64.
+fn debian_arch() -> &'static str {
+    if cfg!(target_arch = "aarch64") {
+        "arm64"
+    } else {
+        "amd64"
+    }
+}
+
+fn kernel_package() -> &'static str {
+    if cfg!(target_arch = "aarch64") {
+        "linux-image-arm64"
+    } else {
+        "linux-image-amd64"
+    }
+}
+
+fn grub_efi_package() -> &'static str {
+    if cfg!(target_arch = "aarch64") {
+        "grub-efi-arm64"
+    } else {
+        "grub-efi-amd64"
+    }
+}
+
+fn grub_efi_target() -> &'static str {
+    if cfg!(target_arch = "aarch64") {
+        "arm64-efi"
+    } else {
+        "x86_64-efi"
+    }
+}
+
 static CANCEL_REQUESTED: AtomicBool = AtomicBool::new(false);
 
 extern "C" fn handle_cancel_signal(_: i32) {
@@ -392,7 +427,7 @@ fn install_system(config: &InstallConfig, efi: &str, root: &str, online: bool) -
 
     if online {
         report_progress("Installing the Debian base system");
-        run("debootstrap", &["--arch=amd64", "--components=main,contrib,non-free-firmware", SUITE, TARGET, "https://deb.debian.org/debian"])?;
+        run("debootstrap", &["--arch", debian_arch(), "--components=main,contrib,non-free-firmware", SUITE, TARGET, "https://deb.debian.org/debian"])?;
     } else {
         report_progress("Copying the live AetherOS system");
         // The live ISO already contains a complete, bootable AetherOS userspace. Reuse it
@@ -466,7 +501,7 @@ fi
         keyboard=config.keyboard,
         username=config.username,
         package_stage=if online {
-            format!("apt-get update\napt-get install -y linux-image-amd64 grub-efi-amd64 systemd-sysv systemd sudo network-manager locales keyboard-configuration os-prober
+            format!("apt-get update\napt-get install -y {kernel} {grub} systemd-sysv systemd sudo network-manager locales keyboard-configuration os-prober
 if [ -f /etc/aetheros/packages-base.txt ]; then
   xargs -r apt-get install -y < /etc/aetheros/packages-base.txt
 else
@@ -478,7 +513,7 @@ if [ -f /etc/aetheros/desktop-packages.txt ]; then
 else
   echo 'AetherOS desktop package manifest is missing from the live ISO.' >&2
   exit 1
-fi")
+fi", kernel=kernel_package(), grub=grub_efi_package())
         } else {
             String::from("# Offline mode: reuse the packages already present in the live ISO.")
         },
@@ -509,10 +544,10 @@ fi")
     }
     password_input.clear();
 
-    let post = r###"#!/bin/bash
+    let post = format!(r###"#!/bin/bash
 set -euo pipefail
 update-initramfs -u -k all
-grub-install --target=x86_64-efi --efi-directory=/boot/efi --bootloader-id=AetherOS --recheck
+grub-install --target={grub_target} --efi-directory=/boot/efi --bootloader-id=AetherOS --recheck
 if command -v os-prober >/dev/null 2>&1; then
   if ! grep -q '^GRUB_DISABLE_OS_PROBER=false$' /etc/default/grub; then
     echo 'GRUB_DISABLE_OS_PROBER=false' >> /etc/default/grub
@@ -525,9 +560,9 @@ if [ -f /etc/sudoers.d/aetherhub ]; then
   chmod 0440 /etc/sudoers.d/aetherhub
   visudo -cf /etc/sudoers.d/aetherhub
 fi
-"###;
+"###, grub_target=grub_efi_target());
     report_progress("Installing the UEFI bootloader");
-    chroot(TARGET, post)?;
+    chroot(TARGET, &post)?;
 
     report_progress("Finalizing installation");
     Ok(())
