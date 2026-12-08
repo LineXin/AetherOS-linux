@@ -422,23 +422,6 @@ fn resolve_target(selections: &Selections) -> Result<(&'static str, Vec<String>,
     }
 }
 
-fn rounded_rectangle(
-    context: &gtk::cairo::Context,
-    x: f64,
-    y: f64,
-    width: f64,
-    height: f64,
-    radius: f64,
-) {
-    let radius = radius.min(width / 2.0).min(height / 2.0);
-    context.new_sub_path();
-    context.arc(x + width - radius, y + radius, radius, -std::f64::consts::FRAC_PI_2, 0.0);
-    context.arc(x + width - radius, y + height - radius, radius, 0.0, std::f64::consts::FRAC_PI_2);
-    context.arc(x + radius, y + height - radius, radius, std::f64::consts::FRAC_PI_2, std::f64::consts::PI);
-    context.arc(x + radius, y + radius, radius, std::f64::consts::PI, 3.0 * std::f64::consts::FRAC_PI_2);
-    context.close_path();
-}
-
 fn animate_label(label: &Label, text: &str, animations_enabled: bool) {
     label.set_text(text);
     if !animations_enabled {
@@ -500,10 +483,10 @@ fn build_ui(app: &Application) {
 
     // Persistent AetherOS title bar.
     let header = GtkBox::new(Orientation::Horizontal, 14);
-    header.set_margin_top(18);
-    header.set_margin_bottom(16);
-    header.set_margin_start(26);
-    header.set_margin_end(26);
+    header.set_margin_top(10);
+    header.set_margin_bottom(10);
+    header.set_margin_start(20);
+    header.set_margin_end(20);
     header.add_css_class("header");
 
     let brand_mark = Label::new(Some("A"));
@@ -532,13 +515,13 @@ fn build_ui(app: &Application) {
 
     // Left step rail and main page surface.
     let body = GtkBox::new(Orientation::Horizontal, 18);
-    body.set_margin_start(24);
-    body.set_margin_end(24);
-    body.set_margin_bottom(14);
+    body.set_margin_start(18);
+    body.set_margin_end(18);
+    body.set_margin_bottom(8);
     body.set_vexpand(true);
 
     let sidebar = GtkBox::new(Orientation::Vertical, 12);
-    sidebar.set_width_request(238);
+    sidebar.set_width_request(196);
     sidebar.set_margin_top(4);
     sidebar.set_margin_bottom(4);
     sidebar.set_margin_start(2);
@@ -581,7 +564,7 @@ fn build_ui(app: &Application) {
     sidebar_note.add_css_class("sidebar-note");
     sidebar.append(&sidebar_note);
 
-    let content = GtkBox::new(Orientation::Vertical, 10);
+    let content = GtkBox::new(Orientation::Vertical, 8);
     content.set_hexpand(true);
     content.set_valign(gtk::Align::Start);
 
@@ -818,11 +801,11 @@ fn build_ui(app: &Application) {
     review_view.append(&install_status);
     install_views.add_named(&review_view, Some("review"));
 
-    let progress_view = GtkBox::new(Orientation::Vertical, 18);
-    progress_view.set_margin_top(18);
-    progress_view.set_margin_bottom(24);
-    progress_view.set_margin_start(8);
-    progress_view.set_margin_end(8);
+    let progress_view = GtkBox::new(Orientation::Vertical, 12);
+    progress_view.set_margin_top(12);
+    progress_view.set_margin_bottom(14);
+    progress_view.set_margin_start(4);
+    progress_view.set_margin_end(4);
     progress_view.add_css_class("progress-view");
 
     let progress_badge = Label::new(Some("INSTALLATION IN PROGRESS"));
@@ -838,99 +821,35 @@ fn build_ui(app: &Application) {
     let progress_description = paragraph("The installer is preparing your system. Keep your computer powered on.");
     progress_view.append(&progress_description);
 
-    let wave_area = DrawingArea::new();
-    wave_area.set_content_width(680);
-    wave_area.set_content_height(36);
-    wave_area.set_hexpand(true);
-    wave_area.set_tooltip_text(Some("Indeterminate installation activity"));
-    wave_area.add_css_class("wave-progress");
+    let progress_bar = ProgressBar::new();
+    progress_bar.set_hexpand(true);
+    progress_bar.set_show_text(false);
+    progress_bar.set_pulse_step(0.055);
+    progress_bar.add_css_class("install-progress");
+    progress_view.append(&progress_bar);
 
-    let phase = Rc::new(Cell::new(0.0_f64));
-    let progress_value = Rc::new(Cell::new(None::<f64>));
-    let phase_for_draw = phase.clone();
-    let progress_for_draw = progress_value.clone();
-    wave_area.set_draw_func(move |_, context, width, height| {
-        let width = width.max(1) as f64;
-        let height = height.max(1) as f64;
-        let track_y = 5.0;
-        let track_height = (height - 10.0).max(12.0);
-        let radius = track_height / 2.0;
+    let show_logs = Button::with_label("Show logs");
+    show_logs.set_halign(gtk::Align::Start);
+    show_logs.add_css_class("logs-toggle");
+    progress_view.append(&show_logs);
 
-        rounded_rectangle(context, 1.0, track_y, width - 2.0, track_height, radius);
-        context.set_source_rgba(0.30, 0.34, 0.38, 0.62);
-        let _ = context.fill();
-
-        let _ = context.save();
-        rounded_rectangle(context, 1.0, track_y, width - 2.0, track_height, radius);
-        context.clip();
-
-        let phase = phase_for_draw.get();
-        if let Some(value) = progress_for_draw.get() {
-            let filled = (width * value.clamp(0.0, 1.0)).max(0.0);
-            if filled > 1.0 {
-                context.new_path();
-                context.move_to(0.0, height);
-                context.line_to(0.0, track_y + track_height * 0.28);
-                let samples = 72;
-                for sample in 0..=samples {
-                    let t = sample as f64 / samples as f64;
-                    let x = filled * t;
-                    let y = track_y + track_height * 0.46
-                        + (t * std::f64::consts::TAU * 2.2 + phase * 2.0).sin() * track_height * 0.15;
-                    context.line_to(x, y);
-                }
-                context.line_to(filled, height);
-                context.close_path();
-                context.set_source_rgba(0.91, 0.40, 0.27, 1.0);
-                let _ = context.fill();
-            }
-        } else {
-            let segment_width = (width * 0.30).clamp(92.0, 220.0);
-            let travel = width + segment_width;
-            let x = (phase * travel * 1.45).rem_euclid(travel) - segment_width;
-            let radius = 9.0_f64.min(segment_width / 5.0);
-            let center = track_y + track_height * 0.5;
-
-            context.new_path();
-            context.move_to(x + radius, center);
-            let top_steps = 52;
-            for step in 0..=top_steps {
-                let t = step as f64 / top_steps as f64;
-                let px = x + radius + (segment_width - radius * 2.0) * t;
-                let py = center - track_height * 0.17
-                    + (t * std::f64::consts::TAU * 1.65 + phase * 5.0).sin() * track_height * 0.20;
-                context.line_to(px, py);
-            }
-            context.curve_to(
-                x + segment_width,
-                center - track_height * 0.06,
-                x + segment_width,
-                center + track_height * 0.30,
-                x + segment_width - radius,
-                center + track_height * 0.23,
-            );
-            for step in (0..=top_steps).rev() {
-                let t = step as f64 / top_steps as f64;
-                let px = x + radius + (segment_width - radius * 2.0) * t;
-                let py = center + track_height * 0.22
-                    + (t * std::f64::consts::TAU * 1.65 + phase * 5.0 + 1.1).sin() * track_height * 0.11;
-                context.line_to(px, py);
-            }
-            context.curve_to(
-                x,
-                center + track_height * 0.30,
-                x,
-                center - track_height * 0.06,
-                x + radius,
-                center,
-            );
-            context.close_path();
-            context.set_source_rgba(0.91, 0.40, 0.27, 1.0);
-            let _ = context.fill();
-        }
-        let _ = context.restore();
-    });
-    progress_view.append(&wave_area);
+    let logs_view = TextView::new();
+    logs_view.set_editable(false);
+    logs_view.set_cursor_visible(false);
+    logs_view.set_monospace(true);
+    logs_view.set_wrap_mode(gtk::WrapMode::WordChar);
+    logs_view.add_css_class("installer-logs");
+    let logs_buffer = logs_view.buffer();
+    logs_buffer.set_text("Installer output will appear here.");
+    let logs_scroll = ScrolledWindow::new();
+    logs_scroll.set_policy(PolicyType::Automatic, PolicyType::Automatic);
+    logs_scroll.set_child(Some(&logs_view));
+    logs_scroll.set_min_content_height(100);
+    logs_scroll.set_max_content_height(190);
+    logs_scroll.set_propagate_natural_height(true);
+    logs_scroll.set_visible(false);
+    logs_scroll.add_css_class("logs-panel");
+    progress_view.append(&logs_scroll);
 
     let progress_operation = Label::new(Some("Waiting for authorization"));
     progress_operation.set_xalign(0.0);
@@ -981,10 +900,10 @@ fn build_ui(app: &Application) {
 
     // Bottom navigation stays in one place across every page.
     let footer = GtkBox::new(Orientation::Horizontal, 12);
-    footer.set_margin_top(12);
-    footer.set_margin_bottom(18);
-    footer.set_margin_start(26);
-    footer.set_margin_end(26);
+    footer.set_margin_top(8);
+    footer.set_margin_bottom(10);
+    footer.set_margin_start(20);
+    footer.set_margin_end(20);
     footer.add_css_class("footer");
 
     let footer_hint = Label::new(Some("AETHEROS  •  NATIVE INSTALLER"));
@@ -1004,6 +923,24 @@ fn build_ui(app: &Application) {
     footer.append(&close);
     footer.append(&next);
     root.append(&footer);
+
+    let window = ApplicationWindow::builder()
+        .application(app)
+        .title("AetherOS Installer")
+        .default_width(1080)
+        .default_height(700)
+        .resizable(true)
+        .child(&root)
+        .build();
+    window.set_size_request(760, 540);
+
+    let logs_scroll_toggle = logs_scroll.clone();
+    let logs_toggle_button = show_logs.clone();
+    show_logs.connect_clicked(move |_| {
+        let visible = !logs_scroll_toggle.is_visible();
+        logs_scroll_toggle.set_visible(visible);
+        logs_toggle_button.set_label(if visible { "Hide logs" } else { "Show logs" });
+    });
 
     let selections = Rc::new(Selections {
         language,
@@ -1029,27 +966,9 @@ fn build_ui(app: &Application) {
     let animation_running = Rc::new(Cell::new(false));
     stack.set_visible_child_name(PAGES[0]);
 
-    // Follow GTK's frame clock instead of running a fixed-rate timer. The
-    // DrawingArea only queues a redraw; Cairo work stays small and on the UI thread.
-    if animations_enabled {
-        let running = animation_running.clone();
-        let phase = phase.clone();
-        let last_frame = Rc::new(Cell::new(0_i64));
-        wave_area.add_tick_callback(move |widget, frame_clock| {
-            if !running.get() {
-                last_frame.set(0);
-                return gtk::glib::ControlFlow::Continue;
-            }
-            let now = frame_clock.frame_time();
-            let previous = last_frame.replace(now);
-            if previous > 0 {
-                let elapsed = (now - previous).max(0) as f64 / 1_000_000.0;
-                phase.set((phase.get() + elapsed * 0.72).rem_euclid(1.0));
-            }
-            widget.queue_draw();
-            gtk::glib::ControlFlow::Continue
-        });
-    }
+    // GTK's native ProgressBar provides an indeterminate pulse because the
+    // engine reports operation boundaries, not byte-level installation progress.
+
 
     let stack_back = stack.clone();
     let current_back = current.clone();
