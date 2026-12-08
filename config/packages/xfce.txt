@@ -1,7 +1,20 @@
 xfce4
+xfce4-panel
 thunar
 xfce4-settings
+xfce4-whiskermenu-plugin
+xfce4-pulseaudio-plugin
+xfce4-notifyd
+xfce4-power-manager
+xfce4-power-manager-plugins
+xfce4-screenshooter
 lightdm
 lightdm-gtk-greeter
 pavucontrol
 network-manager-gnome
+# GNOME-style look for the XFCE edition: Arc-Dark GTK2/GTK3/GTK4 theme and
+# window decorations (rounded top corners, GNOME-like shadows), Adwaita icons,
+# Cantarell UI font.
+adwaita-icon-theme
+arc-theme
+fonts-cantarell
