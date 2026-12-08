@@ -179,7 +179,7 @@ fn collect_zoneinfo(directory: &Path, prefix: &str, zones: &mut Vec<String>) {
     let Ok(entries) = std::fs::read_dir(directory) else { return; };
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().to_string();
-        if matches!(name.as_str(), "posix" | "right" | "localtime" | "posixrules" | "leapseconds" | "tzdata.zi" | "zone.tab" | "zone1970.tab" | "iso3166.tab" | "Factory") {
+        if matches!(name.as_str(), "posix" | "right" | "localtime" | "posixrules" | "leapseconds" | "leap-seconds.list" | "tzdata.zi" | "zone.tab" | "zone1970.tab" | "zonenow.tab" | "iso3166.tab" | "Factory") {
             continue;
         }
         let path = entry.path();
