@@ -62,6 +62,8 @@ cargo build --release
 cargo test --bin aether-install-engine
 ```
 
+The installer CI also runs a release-mode build and the engine unit tests on pull requests.
+
 The ISO build script installs both binaries:
 - `/usr/local/bin/aether-installer` — GTK4 wizard
 - `/usr/local/bin/aether-install-engine` — privileged installation backend
