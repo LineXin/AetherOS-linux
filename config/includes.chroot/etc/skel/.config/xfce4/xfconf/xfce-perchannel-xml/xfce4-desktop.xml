@@ -1,4 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+  AetherOS XFCE edition: default desktop for new users (/etc/skel).
+
+  Mirrors the system-wide defaults in
+  /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml, which previously
+  referenced /usr/share/aetheros/branding/aetheros-wallpaper-mountain.svg - an asset
+  that was never shipped - so the first login showed an empty/black desktop.
+  /usr/local/bin/aetheros-wallpaper fills in every monitor/workspace entry that
+  exists in the running session.
+-->
 <channel name="xfce4-desktop" version="1.0">
   <property name="backdrop" type="empty">
     <property name="screen0" type="empty">
@@ -6,16 +16,77 @@
         <property name="workspace0" type="empty">
           <property name="color-style" type="int" value="0"/>
           <property name="image-style" type="int" value="5"/>
-          <property name="last-image" type="string" value="/usr/share/backgrounds/aetheros-wallpaper-mountain.svg"/>
+          <property name="last-image" type="string" value="/usr/share/aetheros/branding/aetheros-wallpaper-mountain.svg"/>
+          <property name="rgba1" type="array">
+            <value type="double" value="0.180392156862745"/>
+            <value type="double" value="0.192156862745098"/>
+            <value type="double" value="0.211764705882353"/>
+            <value type="double" value="1.000000000000000"/>
+          </property>
         </property>
       </property>
       <property name="monitorVirtual-1" type="empty">
         <property name="workspace0" type="empty">
           <property name="color-style" type="int" value="0"/>
           <property name="image-style" type="int" value="5"/>
-          <property name="last-image" type="string" value="/usr/share/backgrounds/aetheros-wallpaper-mountain.svg"/>
+          <property name="last-image" type="string" value="/usr/share/aetheros/branding/aetheros-wallpaper-mountain.svg"/>
+          <property name="rgba1" type="array">
+            <value type="double" value="0.180392156862745"/>
+            <value type="double" value="0.192156862745098"/>
+            <value type="double" value="0.211764705882353"/>
+            <value type="double" value="1.000000000000000"/>
+          </property>
+        </property>
+      </property>
+      <property name="monitoreDP-1" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="color-style" type="int" value="0"/>
+          <property name="image-style" type="int" value="5"/>
+          <property name="last-image" type="string" value="/usr/share/aetheros/branding/aetheros-wallpaper-mountain.svg"/>
+          <property name="rgba1" type="array">
+            <value type="double" value="0.180392156862745"/>
+            <value type="double" value="0.192156862745098"/>
+            <value type="double" value="0.211764705882353"/>
+            <value type="double" value="1.000000000000000"/>
+          </property>
+        </property>
+      </property>
+      <property name="monitorHDMI-1" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="color-style" type="int" value="0"/>
+          <property name="image-style" type="int" value="5"/>
+          <property name="last-image" type="string" value="/usr/share/aetheros/branding/aetheros-wallpaper-mountain.svg"/>
+          <property name="rgba1" type="array">
+            <value type="double" value="0.180392156862745"/>
+            <value type="double" value="0.192156862745098"/>
+            <value type="double" value="0.211764705882353"/>
+            <value type="double" value="1.000000000000000"/>
+          </property>
+        </property>
+      </property>
+      <property name="monitorDP-1" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="color-style" type="int" value="0"/>
+          <property name="image-style" type="int" value="5"/>
+          <property name="last-image" type="string" value="/usr/share/aetheros/branding/aetheros-wallpaper-mountain.svg"/>
+          <property name="rgba1" type="array">
+            <value type="double" value="0.180392156862745"/>
+            <value type="double" value="0.192156862745098"/>
+            <value type="double" value="0.211764705882353"/>
+            <value type="double" value="1.000000000000000"/>
+          </property>
         </property>
       </property>
     </property>
+  </property>
+  <property name="desktop-icons" type="empty">
+    <property name="file-icons" type="empty">
+      <property name="show-filesystem" type="bool" value="false"/>
+      <property name="show-home" type="bool" value="false"/>
+      <property name="show-removable" type="bool" value="false"/>
+      <property name="show-trash" type="bool" value="false"/>
+    </property>
+    <property name="icon-size" type="uint" value="48"/>
+    <property name="style" type="int" value="0"/>
   </property>
 </channel>

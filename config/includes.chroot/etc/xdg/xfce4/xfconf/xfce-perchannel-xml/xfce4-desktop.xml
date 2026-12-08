@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  AetherOS XFCE edition: desktop defaults (system-wide xfconf layer).
+
+  xfdesktop keeps one backdrop entry per screen / monitor / workspace and shows
+  a plain colour when the entry for the detected monitor is missing. The
+  previous defaults pointed at /usr/share/aetheros/branding/aetheros-wallpaper-mountain.svg,
+  which was never shipped, so first login showed an empty background and only
+  monitor0/monitorVirtual-1 were configured.
+
+  Here every common monitor name gets the shipped wallpaper, and rgba1 gives a
+  dark grey fallback instead of black. /usr/local/bin/aetheros-wallpaper adds
+  the entries for whatever monitors and workspaces actually exist at login.
+-->
+<channel name="xfce4-desktop" version="1.0">
+  <property name="backdrop" type="empty">
+    <property name="screen0" type="empty">
+      <property name="monitor0" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="color-style" type="int" value="0"/>
+          <property name="image-style" type="int" value="5"/>
+          <property name="last-image" type="string" value="/usr/share/aetheros/branding/aetheros-wallpaper-mountain.svg"/>
+          <property name="rgba1" type="array">
+            <value type="double" value="0.180392156862745"/>
+            <value type="double" value="0.192156862745098"/>
+            <value type="double" value="0.211764705882353"/>
+            <value type="double" value="1.000000000000000"/>
+          </property>
+        </property>
+      </property>
+      <property name="monitorVirtual-1" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="color-style" type="int" value="0"/>
+          <property name="image-style" type="int" value="5"/>
+          <property name="last-image" type="string" value="/usr/share/aetheros/branding/aetheros-wallpaper-mountain.svg"/>
+          <property name="rgba1" type="array">
+            <value type="double" value="0.180392156862745"/>
+            <value type="double" value="0.192156862745098"/>
+            <value type="double" value="0.211764705882353"/>
+            <value type="double" value="1.000000000000000"/>
+          </property>
+        </property>
+      </property>
+      <property name="monitoreDP-1" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="color-style" type="int" value="0"/>
+          <property name="image-style" type="int" value="5"/>
+          <property name="last-image" type="string" value="/usr/share/aetheros/branding/aetheros-wallpaper-mountain.svg"/>
+          <property name="rgba1" type="array">
+            <value type="double" value="0.180392156862745"/>
+            <value type="double" value="0.192156862745098"/>
+            <value type="double" value="0.211764705882353"/>
+            <value type="double" value="1.000000000000000"/>
+          </property>
+        </property>
+      </property>
+      <property name="monitorHDMI-1" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="color-style" type="int" value="0"/>
+          <property name="image-style" type="int" value="5"/>
+          <property name="last-image" type="string" value="/usr/share/aetheros/branding/aetheros-wallpaper-mountain.svg"/>
+          <property name="rgba1" type="array">
+            <value type="double" value="0.180392156862745"/>
+            <value type="double" value="0.192156862745098"/>
+            <value type="double" value="0.211764705882353"/>
+            <value type="double" value="1.000000000000000"/>
+          </property>
+        </property>
+      </property>
+      <property name="monitorDP-1" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="color-style" type="int" value="0"/>
+          <property name="image-style" type="int" value="5"/>
+          <property name="last-image" type="string" value="/usr/share/aetheros/branding/aetheros-wallpaper-mountain.svg"/>
+          <property name="rgba1" type="array">
+            <value type="double" value="0.180392156862745"/>
+            <value type="double" value="0.192156862745098"/>
+            <value type="double" value="0.211764705882353"/>
+            <value type="double" value="1.000000000000000"/>
+          </property>
+        </property>
+      </property>
+    </property>
+  </property>
+  <!-- GNOME Shell shows no desktop icons; keep the XFCE desktop equally clean. -->
+  <property name="desktop-icons" type="empty">
+    <property name="file-icons" type="empty">
+      <property name="show-filesystem" type="bool" value="false"/>
+      <property name="show-home" type="bool" value="false"/>
+      <property name="show-removable" type="bool" value="false"/>
+      <property name="show-trash" type="bool" value="false"/>
+    </property>
+    <property name="icon-size" type="uint" value="48"/>
+    <property name="style" type="int" value="0"/>
+  </property>
+</channel>

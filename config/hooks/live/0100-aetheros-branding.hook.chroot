@@ -23,9 +23,18 @@ if [ -f /etc/default/grub ]; then
         printf '\nGRUB_DISTRIBUTOR="AetherOS"\n' >> /etc/default/grub
     fi
 fi
-for asset in img1.jpg img2.png img3.jpg img4.jpg; do
+# Desktop wallpapers (XFCE, GNOME and KDE read them from /usr/share/backgrounds).
+# aetheros-wallpaper-mountain.svg / -abstract.svg are the paths referenced by the
+# XFCE xfconf defaults and by /usr/local/bin/aetheros-wallpaper.
+for asset in img1.jpg img2.png img3.jpg img4.jpg \
+             aetheros-wallpaper-mountain.svg aetheros-wallpaper-abstract.svg; do
     install -D -m 0644 "/usr/share/aetheros/branding/$asset" "/usr/share/backgrounds/$asset"
     install -D -m 0644 "/usr/share/aetheros/branding/$asset" "/usr/share/pixmaps/$asset"
+done
+install -d -m 0755 /usr/share/backgrounds
+find /usr/share/backgrounds -maxdepth 1 -type f -exec chmod 0644 {} +
+for wallpaper in /usr/share/backgrounds/img1.jpg /usr/share/backgrounds/aetheros-wallpaper-mountain.svg; do
+    [ -r "$wallpaper" ] || echo "WARNING: default wallpaper is missing: $wallpaper" >&2
 done
 install -D -m 0644 /usr/share/aetheros/branding/logowithouttext.png /etc/skel/.face
 install -D -m 0644 /usr/share/aetheros/branding/logowithouttext.png /usr/share/pixmaps/faces/aetheros.png
@@ -93,6 +102,7 @@ for bin in /usr/local/sbin/aetheros-tune /usr/local/sbin/aetheros-netinstall /us
     [ -f "$bin" ] && chmod 0755 "$bin"
 done
 chown -R root:root /etc/sudoers.d /etc/dconf /etc/gtk-3.0 /etc/gtk-4.0 /etc/gdm3 /etc/xdg /etc/aetheros /usr/local /usr/share/aetheros 2>/dev/null || true
+find /etc/xdg/xfce4/xfconf/xfce-perchannel-xml -maxdepth 1 -type f -name '*.xml' -exec chmod 0644 {} + 2>/dev/null || true
 chmod 0755 /etc/sudoers.d
 chmod 0440 /etc/sudoers.d/* 2>/dev/null || true
 visudo -cf /etc/sudoers.d/aetherhub
