@@ -18,3 +18,5 @@ network-manager-gnome
 adwaita-icon-theme
 arc-theme
 fonts-cantarell
+xfce4-goodies
+gnome-themes-extra-data
