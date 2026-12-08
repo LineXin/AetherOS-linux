@@ -689,6 +689,7 @@ fn build_ui(app: &Application) {
     let efi_partition = text_entry(&disk_page, "Existing EFI System Partition", "Example: /dev/sda1");
     let disk_status = paragraph("");
     disk_status.add_css_class("status-message");
+    disk_status.set_visible(false);
     disk_page.append(&disk_status);
     let disk_note = paragraph("The EFI partition is reused and is never formatted in Dual Boot or Manual mode. The selected Linux root partition will be formatted.");
     disk_note.add_css_class("muted-note");
@@ -854,14 +855,16 @@ fn build_ui(app: &Application) {
 
     let progress_error = paragraph("");
     progress_error.add_css_class("error-message");
+    progress_error.set_visible(false);
+
+    show_logs.set_visible(false);
+    logs_scroll.set_visible(false);
+    progress_view.append(&show_logs);
+    progress_view.append(&logs_scroll);
     progress_view.append(&progress_error);
     install_views.add_named(&progress_view, Some("running"));
 
     install_page.append(&install_views);
-    show_logs.set_visible(false);
-    logs_scroll.set_visible(false);
-    install_page.append(&show_logs);
-    install_page.append(&logs_scroll);
     stack.add_named(&install_page, Some(PAGES[7]));
 
     // 09 — Completion.
@@ -1071,6 +1074,7 @@ fn build_ui(app: &Application) {
     let progress_bar_next = progress_bar.clone();
     let progress_logs_next = logs_buffer.clone();
     let show_logs_next = show_logs.clone();
+    let logs_scroll_next = logs_scroll.clone();
     let animation_running_next = animation_running.clone();
     let installation_active_next = installation_active.clone();
     let control_sender_next = control_sender.clone();
@@ -1089,9 +1093,13 @@ fn build_ui(app: &Application) {
         if index != 7 {
             if index == 4 {
                 match resolve_target(&selections_next) {
-                    Ok(_) => selections_next.disk_status.set_text(""),
+                    Ok(_) => {
+                        selections_next.disk_status.set_text("");
+                        selections_next.disk_status.set_visible(false);
+                    },
                     Err(error) => {
                         selections_next.disk_status.set_text(&error);
+                        selections_next.disk_status.set_visible(true);
                         return;
                     }
                 }
@@ -1186,12 +1194,14 @@ fn build_ui(app: &Application) {
 
         status_next.set_text("Installation has started. Keep your computer powered on.");
         progress_error_next.set_text("");
+        progress_error_next.set_visible(false);
         progress_logs_next.set_text("");
         progress_description_next.set_text("The progress bar is indeterminate: installation operations do not expose reliable percentage completion.");
         animate_label(&progress_operation_next, "Requesting administrator authorization", animations_enabled_next);
         progress_stack_next.set_visible_child_name("running");
         show_logs_next.set_visible(true);
         show_logs_next.set_label("Show logs");
+        logs_scroll_next.set_visible(false);
         installation_active_next.set(true);
         animation_running_next.set(true);
         next_next.set_sensitive(false);
@@ -1382,6 +1392,7 @@ fn build_ui(app: &Application) {
                         animate_label(&operation_done, "Installation finished", animations_enabled_next);
                         description_done.set_text("AetherOS has been installed and the UEFI bootloader is ready.");
                         error_done.set_text("");
+                        error_done.set_visible(false);
                         current_done.set(8);
                         stack_done.set_visible_child_name(PAGES[8]);
                         update_step_navigation(&nav_done, 8);
@@ -1414,6 +1425,7 @@ fn build_ui(app: &Application) {
                             }
                         );
                         error_done.set_text(&error);
+                        error_done.set_visible(true);
                         status_done.set_text(if cancelled {
                             "Installation cancelled. No automatic rollback was performed."
                         } else {
@@ -1436,6 +1448,7 @@ fn build_ui(app: &Application) {
                         operation_done.set_text("Installer process ended unexpectedly");
                         description_done.set_text("The GTK installer lost its connection to the backend.");
                         error_done.set_text("No completion response was received from aether-install-engine.");
+                        error_done.set_visible(true);
                         status_done.set_text("Installer process ended unexpectedly. Check the logs.");
                         next_done.set_sensitive(true);
                         next_done.set_label("Retry");
