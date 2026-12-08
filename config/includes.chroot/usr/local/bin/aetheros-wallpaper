@@ -1,18 +1,134 @@
 #!/bin/sh
 set -eu
-WALLPAPER="${1:-/usr/share/aetheros/branding/img1.jpg}"
-case "$WALLPAPER" in
-  /usr/share/aetheros/branding/img1.jpg|/usr/share/aetheros/branding/img2.png|/usr/share/aetheros/branding/img3.jpg|/usr/share/aetheros/branding/img4.jpg) ;;
-  *) echo "Wallpaper path is not an approved AetherOS asset" >&2; exit 2;;
-esac
-if command -v gsettings >/dev/null 2>&1 && [ "${XDG_CURRENT_DESKTOP:-}" = "GNOME" -o "${DESKTOP_SESSION:-}" = "gnome" ]; then
+
+# AetherOS wallpaper helper.
+#
+# Usage: aetheros-wallpaper [wallpaper-path]
+#
+# Applies an AetherOS wallpaper in GNOME, KDE Plasma and XFCE sessions.
+#
+# XFCE note: xfdesktop stores one backdrop entry per screen / monitor /
+# workspace ("/backdrop/screen0/monitor<name>/workspace<N>/last-image"). Earlier
+# versions of this helper only wrote "/backdrop/screen0/monitor0/image-path" -
+# a property name xfdesktop does not use and a monitor name that does not exist
+# on real hardware - so the desktop stayed empty. The XFCE branch below writes
+# every existing entry and creates entries for the detected monitors, so all
+# monitors and workspaces get the image.
+
+BRANDING_DIR="/usr/share/aetheros/branding"
+BACKGROUNDS_DIR="/usr/share/backgrounds"
+
+# The vector wallpaper scales to any resolution. Prefer the copy in
+# /usr/share/backgrounds, then the branding asset (this is the path the xfconf
+# defaults use and the only one aetheros-upgrade installs), then the photo.
+DEFAULT_WALLPAPER="$BACKGROUNDS_DIR/aetheros-wallpaper-mountain.svg"
+[ -r "$DEFAULT_WALLPAPER" ] || DEFAULT_WALLPAPER="$BRANDING_DIR/aetheros-wallpaper-mountain.svg"
+[ -r "$DEFAULT_WALLPAPER" ] || DEFAULT_WALLPAPER="$BACKGROUNDS_DIR/img1.jpg"
+
+WALLPAPER="${1:-$DEFAULT_WALLPAPER}"
+
+is_approved_asset() {
+    case "$1" in
+        "$BRANDING_DIR"/img1.jpg|"$BRANDING_DIR"/img2.png|\
+        "$BRANDING_DIR"/img3.jpg|"$BRANDING_DIR"/img4.jpg|\
+        "$BRANDING_DIR"/aetheros-wallpaper-mountain.svg|\
+        "$BRANDING_DIR"/aetheros-wallpaper-abstract.svg|\
+        "$BACKGROUNDS_DIR"/*)
+            return 0
+            ;;
+    esac
+    return 1
+}
+
+if ! is_approved_asset "$WALLPAPER"; then
+    echo "Wallpaper path is not an approved AetherOS asset" >&2
+    exit 2
+fi
+
+if [ ! -r "$WALLPAPER" ]; then
+    echo "Wallpaper file is missing: $WALLPAPER" >&2
+    exit 1
+fi
+
+apply_gnome() {
     gsettings set org.gnome.desktop.background picture-uri "file://$WALLPAPER"
     gsettings set org.gnome.desktop.background picture-uri-dark "file://$WALLPAPER"
-elif command -v plasma-apply-wallpaperimage >/dev/null 2>&1; then
+    gsettings set org.gnome.desktop.background picture-options "zoom"
+}
+
+apply_plasma() {
     plasma-apply-wallpaperimage "$WALLPAPER"
+}
+
+# xfconf-query: set an existing property, creating it when it is not there yet.
+xfce_set_property() {
+    # $1 = property path, $2 = type, $3 = value
+    xfconf-query -c xfce4-desktop -p "$1" -s "$3" 2>/dev/null && return 0
+    xfconf-query -c xfce4-desktop -p "$1" -n -t "$2" -s "$3" 2>/dev/null && return 0
+    echo "aetheros-wallpaper: could not set $1" >&2
+    return 1
+}
+
+# Monitor connector names as used by xfdesktop ("eDP-1", "HDMI-1", "Virtual-1").
+xfce_monitor_names() {
+    if command -v xrandr >/dev/null 2>&1; then
+        # " 0: +*eDP-1 1920/344x1080/193+0+0  eDP-1" -> "eDP-1"
+        xrandr --listmonitors 2>/dev/null |
+            awk 'NR > 1 && $2 != "" {
+                     name = $2
+                     sub(/^[+*]+/, "", name)
+                     print name
+                 }'
+    fi
+}
+
+apply_xfce() {
+    # On a fresh session xfdesktop may not have published its channel yet.
+    attempts=0
+    while [ "$attempts" -lt 20 ]; do
+        nodes="$(xfconf-query -c xfce4-desktop -l 2>/dev/null |
+            sed -n 's|^\(/backdrop/.*\)/last-image$|\1|p' | sort -u || true)"
+        [ -n "$nodes" ] && break
+        attempts=$((attempts + 1))
+        sleep 0.5
+    done
+
+    # Nothing published: seed the entries for the monitors that are connected.
+    if [ -z "$nodes" ]; then
+        monitors="$(xfce_monitor_names)"
+        [ -n "$monitors" ] || monitors="monitor0"
+        for monitor in $monitors; do
+            case "$monitor" in
+                monitor*) name="$monitor" ;;
+                *) name="monitor$monitor" ;;
+            esac
+            for workspace in 0 1 2 3; do
+                nodes="$nodes
+/backdrop/screen0/$name/workspace$workspace"
+            done
+        done
+    fi
+
+    printf '%s\n' "$nodes" | while IFS= read -r node; do
+        [ -n "$node" ] || continue
+        xfce_set_property "$node/last-image" string "$WALLPAPER" || continue
+        # 5 = zoomed, so the image covers every aspect ratio without distortion.
+        xfce_set_property "$node/image-style" int 5 || true
+        xfce_set_property "$node/color-style" int 0 || true
+    done
+
+    if command -v xfdesktop >/dev/null 2>&1; then
+        xfdesktop --reload >/dev/null 2>&1 || true
+    fi
+}
+
+if command -v gsettings >/dev/null 2>&1 &&
+    { [ "${XDG_CURRENT_DESKTOP:-}" = "GNOME" ] || [ "${DESKTOP_SESSION:-}" = "gnome" ]; }; then
+    apply_gnome
+elif command -v plasma-apply-wallpaperimage >/dev/null 2>&1; then
+    apply_plasma
 elif command -v xfconf-query >/dev/null 2>&1; then
-    xfconf-query -c xfce4-desktop -p /backdrop/screen0/monitor0/image-path -n -t string -s "$WALLPAPER" 2>/dev/null || xfconf-query -c xfce4-desktop -p /backdrop/screen0/monitor0/image-path -s "$WALLPAPER"
-    xfconf-query -c xfce4-desktop -p /backdrop/screen0/monitor0/image-style -n -t int -s 5 2>/dev/null || true
+    apply_xfce
 else
     echo "No supported desktop wallpaper tool found" >&2
     exit 1

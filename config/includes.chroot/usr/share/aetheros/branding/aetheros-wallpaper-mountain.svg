@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="2560" height="1440" viewBox="0 0 2560 1440" preserveAspectRatio="xMidYMid slice">
+  <title>AetherOS mountain sunset</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#080b1d"/>
+      <stop offset="0.22" stop-color="#161735"/>
+      <stop offset="0.42" stop-color="#332344"/>
+      <stop offset="0.60" stop-color="#5d3049"/>
+      <stop offset="0.74" stop-color="#93464d"/>
+      <stop offset="0.85" stop-color="#c96a4e"/>
+      <stop offset="0.93" stop-color="#eea267"/>
+      <stop offset="1" stop-color="#ffd9a5"/>
+    </linearGradient>
+    <radialGradient id="sun-glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#fff3d6" stop-opacity="0.92"/>
+      <stop offset="0.30" stop-color="#ffd18f" stop-opacity="0.42"/>
+      <stop offset="0.62" stop-color="#ff9f5e" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#ff8a4c" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ridge-far" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8a5a72"/>
+      <stop offset="0.55" stop-color="#5a3a56"/>
+      <stop offset="1" stop-color="#3a2a44"/>
+    </linearGradient>
+    <linearGradient id="ridge-mid" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3d2b46"/>
+      <stop offset="1" stop-color="#221a2e"/>
+    </linearGradient>
+    <linearGradient id="ridge-near" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#191328"/>
+      <stop offset="1" stop-color="#0a0812"/>
+    </linearGradient>
+    <linearGradient id="lake" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4a3255" stop-opacity="0.95"/>
+      <stop offset="0.35" stop-color="#241a33"/>
+      <stop offset="1" stop-color="#08070f"/>
+    </linearGradient>
+    <linearGradient id="haze" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffc182" stop-opacity="0"/>
+      <stop offset="0.65" stop-color="#ffb478" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#ffd9a5" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="vignette" cx="0.5" cy="0.45" r="0.78">
+      <stop offset="0.55" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.55"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="2560" height="1440" fill="url(#sky)"/>
+
+  <g fill="#ffffff">
+    <circle cx="210" cy="150" r="2.6" opacity="0.75"/>
+    <circle cx="392" cy="244" r="1.9" opacity="0.5"/>
+    <circle cx="540" cy="118" r="2.2" opacity="0.6"/>
+    <circle cx="742" cy="206" r="1.6" opacity="0.42"/>
+    <circle cx="905" cy="96" r="2.8" opacity="0.7"/>
+    <circle cx="1080" cy="182" r="1.8" opacity="0.45"/>
+    <circle cx="1245" cy="112" r="2.4" opacity="0.6"/>
+    <circle cx="1428" cy="228" r="1.7" opacity="0.4"/>
+    <circle cx="1920" cy="146" r="2.2" opacity="0.55"/>
+    <circle cx="2094" cy="238" r="1.8" opacity="0.42"/>
+    <circle cx="2262" cy="120" r="2.6" opacity="0.62"/>
+    <circle cx="2418" cy="212" r="1.7" opacity="0.38"/>
+    <circle cx="1660" cy="120" r="2.1" opacity="0.45"/>
+    <circle cx="300" cy="352" r="1.5" opacity="0.3"/>
+    <circle cx="880" cy="318" r="1.4" opacity="0.28"/>
+    <circle cx="2180" cy="330" r="1.5" opacity="0.3"/>
+  </g>
+
+  <rect x="0" y="760" width="2560" height="320" fill="url(#haze)"/>
+  <circle cx="1620" cy="790" r="540" fill="url(#sun-glow)"/>
+  <circle cx="1620" cy="790" r="118" fill="#ffefd2"/>
+  <circle cx="1620" cy="790" r="118" fill="#ffd9a0" opacity="0.35"/>
+
+  <path fill="url(#ridge-far)" opacity="0.92"
+        d="M0 1018 L150 934 L300 980 L468 886 L642 964 L820 908 L984 978 L1152 918 L1330 992 L1502 932 L1680 998 L1862 926 L2040 988 L2206 942 L2382 1002 L2560 952 L2560 1150 L0 1150 Z"/>
+  <path fill="url(#ridge-mid)"
+        d="M0 1072 L182 1004 L364 1054 L562 978 L744 1048 L922 1002 L1122 1068 L1322 1008 L1522 1074 L1742 1012 L1962 1078 L2182 1022 L2382 1074 L2560 1032 L2560 1180 L0 1180 Z"/>
+
+  <rect x="0" y="1146" width="2560" height="294" fill="url(#lake)"/>
+  <path fill="url(#ridge-near)"
+        d="M0 1132 L158 1102 L348 1132 L534 1096 L722 1130 L918 1100 L1116 1134 L1318 1102 L1516 1136 L1740 1106 L1962 1138 L2190 1108 L2384 1138 L2560 1114 L2560 1186 L0 1186 Z"/>
+
+  <g fill="#ffc48f">
+    <ellipse cx="1620" cy="1210" rx="210" ry="9" opacity="0.20"/>
+    <ellipse cx="1610" cy="1248" rx="150" ry="6" opacity="0.14"/>
+    <ellipse cx="1634" cy="1286" rx="104" ry="4" opacity="0.09"/>
+    <ellipse cx="1612" cy="1322" rx="68" ry="3" opacity="0.06"/>
+  </g>
+  <g fill="#ffd9a5" opacity="0.09">
+    <rect x="360" y="1216" width="420" height="2.5" rx="1.25"/>
+    <rect x="820" y="1264" width="300" height="2.5" rx="1.25"/>
+    <rect x="1980" y="1228" width="360" height="2.5" rx="1.25"/>
+    <rect x="1440" y="1310" width="240" height="2.5" rx="1.25"/>
+  </g>
+
+  <path fill="#08070f" opacity="0.35"
+        d="M0 1406 L420 1394 L900 1412 L1380 1396 L1860 1414 L2360 1398 L2560 1408 L2560 1440 L0 1440 Z"/>
+
+  <rect width="2560" height="1440" fill="url(#vignette)"/>
+</svg>
