@@ -1,7 +1,12 @@
 #!/bin/sh
 set -eu
 
-for dir in binary/boot/grub binary/isolinux binary/syslinux; do
+# live-build runs *.hook.binary scripts with the working directory set to
+# "binary/", so every path below is relative to that directory. (Paths such as
+# "binary/boot/grub/..." silently match nothing and the hook becomes a no-op.)
+
+# Rebrand generated boot loader configuration.
+for dir in boot/grub isolinux syslinux; do
   if [ -d "$dir" ]; then
     find "$dir" -type f \( -name '*.cfg' -o -name '*.txt' \) | while IFS= read -r cfg; do
       sed -i 's/Debian GNU\/Linux/AetherOS/g; s/Debian Live/AetherOS Live/g; s/Debian/AetherOS/g' "$cfg"
@@ -9,47 +14,64 @@ for dir in binary/boot/grub binary/isolinux binary/syslinux; do
   fi
 done
 
-# Style isolinux/syslinux selection bar to match AetherOS and fit inside the panel.
-for stdmenu in binary/isolinux/stdmenu.cfg binary/syslinux/stdmenu.cfg; do
+# Style isolinux/syslinux selection bar to match AetherOS.
+for stdmenu in isolinux/stdmenu.cfg syslinux/stdmenu.cfg; do
   if [ -f "$stdmenu" ]; then
     sed -i \
-      -e 's/^menu color sel .*/menu color sel\t*\t#ffffffff #e0f04d38 all/' \
-      -e 's/^menu color title .*/menu color title\t*\t#ffff9a77 #00000000 none/' \
-      -e 's/^menu width .*/menu width 62/' \
-      -e 's/^menu margin .*/menu margin 9/' \
-      -e 's/^menu hshift .*/menu hshift 0/' \
+      -e 's/^menu color sel[[:space:]].*/menu color sel\t*\t#ffffffff #e0f04d38 all/' \
+      -e 's/^menu color title[[:space:]].*/menu color title\t*\t#ffff9a77 #00000000 none/' \
+      -e 's/^menu width[[:space:]].*/menu width 62/' \
+      -e 's/^menu margin[[:space:]].*/menu margin 9/' \
+      -e 's/^menu hshift[[:space:]].*/menu hshift 0/' \
       "$stdmenu"
   fi
 done
 
-if [ -d binary/boot/grub ]; then
-  if [ -f config/includes.binary/boot/grub/splash.png ]; then
-    cp -f config/includes.binary/boot/grub/splash.png binary/boot/grub/splash.png
+# Install the AetherOS GRUB theme and splash images.
+if [ -d boot/grub ]; then
+  if [ -f ../config/includes.binary/boot/grub/splash.png ]; then
+    cp -f ../config/includes.binary/boot/grub/splash.png boot/grub/splash.png
   fi
-  if [ -d config/includes.binary/boot/grub/themes/aetheros ]; then
-    mkdir -p binary/boot/grub/themes
-    cp -rf config/includes.binary/boot/grub/themes/aetheros binary/boot/grub/themes/
+  if [ -d ../config/includes.binary/boot/grub/themes/aetheros ]; then
+    mkdir -p boot/grub/themes
+    cp -rf ../config/includes.binary/boot/grub/themes/aetheros boot/grub/themes/
   fi
 fi
 
-if [ -f binary/boot/grub/grub.cfg ]; then
-  vmlinuz_path="$(find binary/live -maxdepth 1 -name 'vmlinuz*' -print -quit 2>/dev/null || true)"
+if [ -f boot/grub/grub.cfg ]; then
+  vmlinuz_path="$(find live -maxdepth 1 -name 'vmlinuz*' -print -quit 2>/dev/null || true)"
   vmlinuz_search=""
   if [ -n "$vmlinuz_path" ]; then
     vmlinuz_rel="/live/$(basename "$vmlinuz_path")"
-    if ! grep -q "search --no-floppy --set=root --file $vmlinuz_rel" binary/boot/grub/grub.cfg; then
+    if ! grep -q "search --no-floppy --set=root --file $vmlinuz_rel" boot/grub/grub.cfg; then
       vmlinuz_search="search --no-floppy --set=root --file $vmlinuz_rel\n"
     fi
   fi
-  if ! grep -q 'set gfxmode=auto' binary/boot/grub/grub.cfg; then
-    sed -i "1i ${vmlinuz_search}insmod all_video\ninsmod png\ninsmod gfxterm\nset gfxmode=auto\nset gfxpayload=keep\nterminal_output gfxterm\nset theme=/boot/grub/themes/aetheros/theme.txt\nbackground_image /boot/grub/splash.png\nset color_normal=light-gray/black\nset color_highlight=white/brown\nset menu_color_normal=light-gray/black\nset menu_color_highlight=white/brown" binary/boot/grub/grub.cfg
+  if ! grep -q 'set gfxmode=auto' boot/grub/grub.cfg; then
+    sed -i "1i ${vmlinuz_search}insmod all_video\ninsmod png\ninsmod gfxterm\nset gfxmode=auto\nset gfxpayload=keep\nterminal_output gfxterm\nset theme=/boot/grub/themes/aetheros/theme.txt\nbackground_image /boot/grub/splash.png" boot/grub/grub.cfg
   fi
 fi
 
-if [ -d binary/isolinux ] && [ -f config/includes.binary/isolinux/splash.png ]; then
-  cp -f config/includes.binary/isolinux/splash.png binary/isolinux/splash.png
+# The stock config.cfg sources theme.cfg after the injected lines above, so it
+# would switch back to Debian's live-theme. Replace it with the AetherOS theme.
+if [ -f boot/grub/theme.cfg ]; then
+  rm -f boot/grub/theme.cfg
+  cat > boot/grub/theme.cfg <<'EOF'
+set color_normal=light-gray/black
+set color_highlight=white/brown
+set theme=/boot/grub/themes/aetheros/theme.txt
+EOF
 fi
 
-if [ -d binary/syslinux ] && [ -f config/includes.binary/syslinux/splash.png ]; then
-  cp -f config/includes.binary/syslinux/splash.png binary/syslinux/splash.png
+# The netinst default is 800x600; prefer the display's native resolution.
+if [ -f boot/grub/config.cfg ]; then
+  sed -i 's/^\([[:space:]]*\)set gfxmode=800x600$/\1set gfxmode=auto/' boot/grub/config.cfg
+fi
+
+if [ -d isolinux ] && [ -f ../config/includes.binary/isolinux/splash.png ]; then
+  cp -f ../config/includes.binary/isolinux/splash.png isolinux/splash.png
+fi
+
+if [ -d syslinux ] && [ -f ../config/includes.binary/syslinux/splash.png ]; then
+  cp -f ../config/includes.binary/syslinux/splash.png syslinux/splash.png
 fi
