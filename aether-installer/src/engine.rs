@@ -427,7 +427,9 @@ fn install_system(config: &InstallConfig, efi: &str, root: &str, online: bool) -
 
     if online {
         report_progress("Installing the Debian base system");
-        run("debootstrap", &["--arch", debian_arch(), "--components=main,contrib,non-free-firmware", SUITE, TARGET, "https://deb.debian.org/debian"])?;
+        // Install the locale tools with the base system so locale-gen exists even before the
+        // package stage runs inside the chroot.
+        run("debootstrap", &["--arch", debian_arch(), "--components=main,contrib,non-free-firmware", "--include=locales", SUITE, TARGET, "https://deb.debian.org/debian"])?;
     } else {
         report_progress("Copying the live AetherOS system");
         // The live ISO already contains a complete, bootable AetherOS userspace. Reuse it
@@ -475,14 +477,22 @@ cat > /etc/hosts <<'EOF'
 ::1 localhost ip6-localhost ip6-loopback
 EOF
 ln -sf /usr/share/zoneinfo/{timezone} /etc/localtime
-echo '{locale} UTF-8' >> /etc/locale.gen
-locale-gen
-update-locale LANG={locale}
+# Install packages first: locales and the rest of the base system come from this stage.
+# In offline mode it is a comment, and the live ISO already ships these packages.
+{package_stage}
+if command -v locale-gen >/dev/null 2>&1; then
+  if [ -f /etc/locale.gen ] && ! grep -qxF '{locale} UTF-8' /etc/locale.gen; then
+    echo '{locale} UTF-8' >> /etc/locale.gen
+  fi
+  locale-gen
+  update-locale LANG={locale} || echo 'Could not set LANG; keeping the system default locale.' >&2
+else
+  echo 'The locales package is missing; skipping locale generation.' >&2
+fi
 echo 'XKBMODEL="pc105"' > /etc/default/keyboard
 echo 'XKBLAYOUT="{keyboard}"' >> /etc/default/keyboard
 echo 'XKBVARIANT=""' >> /etc/default/keyboard
 echo 'XKBOPTIONS=""' >> /etc/default/keyboard
-{package_stage}
 if ! id -u {username} >/dev/null 2>&1; then
   useradd -m -s /bin/bash -G sudo {username}
 else
