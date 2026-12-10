@@ -79,6 +79,12 @@
       </property>
     </property>
   </property>
+  <!-- Keep the desktop context menu focused on xfdesktop's own actions
+       (Next Background, Desktop Settings, ...) instead of appending the
+       application menu with all categories and launchers. -->
+  <property name="desktop-menu" type="empty">
+    <property name="show" type="bool" value="false"/>
+  </property>
   <property name="desktop-icons" type="empty">
     <property name="file-icons" type="empty">
       <property name="show-filesystem" type="bool" value="false"/>

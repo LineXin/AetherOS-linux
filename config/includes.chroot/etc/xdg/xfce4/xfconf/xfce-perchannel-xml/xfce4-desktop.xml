@@ -82,6 +82,13 @@
       </property>
     </property>
   </property>
+  <!-- Keep the desktop context menu focused on xfdesktop's own actions
+       (Next Background, Desktop Settings, ...). xfdesktop otherwise appends
+       the full application menu, so a right click showed application
+       categories and launchers instead of the expected XFCE entries. -->
+  <property name="desktop-menu" type="empty">
+    <property name="show" type="bool" value="false"/>
+  </property>
   <!-- GNOME Shell shows no desktop icons; keep the XFCE desktop equally clean. -->
   <property name="desktop-icons" type="empty">
     <property name="file-icons" type="empty">

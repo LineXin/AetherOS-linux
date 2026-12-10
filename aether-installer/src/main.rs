@@ -943,6 +943,13 @@ fn build_ui(app: &Application) {
         let visible = !logs_scroll_toggle.is_visible();
         logs_scroll_toggle.set_visible(visible);
         logs_toggle_button.set_label(if visible { "Hide logs" } else { "Show logs" });
+        if visible {
+            let scroll = logs_scroll_toggle.clone();
+            gtk::glib::idle_add_local_once(move || {
+                let adjustment = scroll.vadjustment();
+                adjustment.set_value(adjustment.upper() - adjustment.page_size());
+            });
+        }
     });
 
     let selections = Rc::new(Selections {
@@ -1370,6 +1377,7 @@ fn build_ui(app: &Application) {
         let nav_done = nav_next.clone();
         let counter_done = counter_next.clone();
         let logs_done = progress_logs_next.clone();
+        let logs_scroll_done = logs_scroll_next.clone();
 
         gtk::glib::timeout_add_local(Duration::from_millis(100), move || {
             loop {
@@ -1379,8 +1387,25 @@ fn build_ui(app: &Application) {
                         description_done.set_text("The current operation is reported directly by the installation engine.");
                     }
                     Ok(InstallEvent::Log(line)) => {
+                        // Follow new output while the view is already at the
+                        // bottom; if the user scrolled up to read earlier
+                        // lines, leave their position untouched.
+                        let follow_output = {
+                            let adjustment = logs_scroll_done.vadjustment();
+                            adjustment.value() + adjustment.page_size()
+                                >= adjustment.upper() - 24.0
+                        };
+
                         let mut end = logs_done.end_iter();
                         logs_done.insert(&mut end, &format!("{line}\n"));
+
+                        if follow_output {
+                            let scroll = logs_scroll_done.clone();
+                            gtk::glib::idle_add_local_once(move || {
+                                let adjustment = scroll.vadjustment();
+                                adjustment.set_value(adjustment.upper() - adjustment.page_size());
+                            });
+                        }
                     }
                     Ok(InstallEvent::Finished(Ok(()))) => {
                         animation_done.set(false);

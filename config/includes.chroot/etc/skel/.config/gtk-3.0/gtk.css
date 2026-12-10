@@ -1,0 +1,24 @@
+/*
+ * AetherOS: make the Whisker menu share the XFCE panel palette.
+ *
+ * panel-1 is painted with #1c1c21, while the Arc-Dark GTK theme paints menus
+ * with its own blue-grey (#383C4A), so the start menu looked disconnected
+ * from the bar. Keep the whisker surfaces on the panel colour and let the
+ * theme continue to style entries, buttons and selection colours.
+ */
+window.whiskermenu,
+window.whiskermenu > frame {
+  background-color: #1c1c21;
+  background-image: none;
+  color: #d3dae3;
+}
+
+window.whiskermenu .title-area,
+window.whiskermenu .search-area,
+window.whiskermenu .commands-area,
+window.whiskermenu .contents,
+window.whiskermenu .categories {
+  background-color: transparent;
+  background-image: none;
+  color: #d3dae3;
+}
