@@ -7,7 +7,7 @@ WORK="$ROOT/work-repack"
 VERSION="2.0.0"
 
 DE="${1:-${AETHEROS_DE:-xfce}}"
-DE="$(printf '%s' "$DE" | tr '[:lower:]' '[:upper:]' | tr '[:upper:]' '[:lower:]')"
+DE="$(printf '%s' "$DE" | tr '[:upper:]' '[:lower:]')"
 case "$DE" in
   xfce|gnome|i3) ;;
   *)
@@ -17,7 +17,7 @@ case "$DE" in
 esac
 
 ARCH="${AETHEROS_ARCH:-${2:-amd64}}"
-ARCH="$(printf '%s' "$ARCH" | tr '[:lower:]' '[:upper:]' | tr '[:upper:]' '[:lower:]')"
+ARCH="$(printf '%s' "$ARCH" | tr '[:upper:]' '[:lower:]')"
 case "$ARCH" in
   amd64|arm64) ;;
   aarch64) ARCH="arm64" ;;
