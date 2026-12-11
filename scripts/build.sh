@@ -96,11 +96,15 @@ $SUDO lb clean --purge || true
 rm -rf config auto local
 cp -a "$ROOT/config" "$BUILD_DIR/config"
 mkdir -p "$BUILD_DIR/config/includes.chroot/etc/aetheros"
+# The installer feeds these manifests to apt-get through xargs, so they must hold
+# package names only: drop comments and blank lines.
 grep -vE '^(live-|gparted|testdisk|debootstrap|arch-install-scripts|squashfs-tools)' \
-  "$COMMON_LIST" > "$BUILD_DIR/config/includes.chroot/etc/aetheros/packages-base.txt"
+  "$COMMON_LIST" | grep -vE '^[[:space:]]*(#|$)' \
+  > "$BUILD_DIR/config/includes.chroot/etc/aetheros/packages-base.txt"
 cp -f "$COMMON_LIST" "$BUILD_DIR/config/package-lists/common.list.chroot"
 cp -f "$ROOT/config/packages/${DE}.txt" "$BUILD_DIR/config/package-lists/desktop.list.chroot"
-cp -f "$ROOT/config/packages/${DE}.txt" "$BUILD_DIR/config/includes.chroot/etc/aetheros/desktop-packages.txt"
+grep -vE '^[[:space:]]*(#|$)' "$ROOT/config/packages/${DE}.txt" \
+  > "$BUILD_DIR/config/includes.chroot/etc/aetheros/desktop-packages.txt"
 
 export MKSQUASHFS_OPTIONS="-b 1M -processors $(nproc)"
 

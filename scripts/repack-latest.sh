@@ -17,7 +17,7 @@ case "$DE" in
 esac
 
 ARCH="${AETHEROS_ARCH:-${2:-amd64}}"
-ARCH="$(printf '%s' "$ARCH" | tr '[:upper:]' '[:lower:]')"
+ARCH="$(printf '%s' "$ARCH" | tr '[:lower:]' '[:upper:]' | tr '[:upper:]' '[:lower:]')"
 case "$ARCH" in
   amd64|arm64) ;;
   aarch64) ARCH="arm64" ;;
@@ -121,7 +121,7 @@ echo "Overlaying config/includes.chroot/..."
 $SUDO cp -r --preserve=mode,timestamps "$ROOT/config/includes.chroot/." "$WORK/squashfs-root/"
 $SUDO mkdir -p "$WORK/squashfs-root/etc/aetheros"
 grep -vE '^(live-|calamares|gparted|testdisk|debootstrap|arch-install-scripts|squashfs-tools)' \
-  "$COMMON_LIST" | $SUDO tee "$WORK/squashfs-root/etc/aetheros/packages-base.txt" >/dev/null
+  "$COMMON_LIST" | grep -vE '^[[:space:]]*(#|$)' | $SUDO tee "$WORK/squashfs-root/etc/aetheros/packages-base.txt" >/dev/null
 
 # Install any newly added packages not yet present in the base squashfs
 PKGS_TO_INSTALL=""
