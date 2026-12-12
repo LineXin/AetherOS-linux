@@ -1,6 +1,4 @@
-# Quantum
-
-## AetherOS Linux 2.0.0
+## AetherOS Linux 2.0.0 (Codename: Nova)
 
 A major release focused on a complete native installer redesign, a refined XFCE desktop experience, refreshed boot branding, and expanded ARM64 support.
 
