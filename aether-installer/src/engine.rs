@@ -450,16 +450,22 @@ fn install_system(config: &InstallConfig, efi: &str, root: &str, online: bool) -
     }
 
     report_progress("Preparing installed-system configuration");
-    for (source, dest) in [
-        ("/dev", "dev"),
-        ("/proc", "proc"),
-        ("/sys", "sys"),
-        ("/run", "run"),
-    ] {
-        fs::create_dir_all(root_path.join(dest)).map_err(|e| e.to_string())?;
-        run("mount", &["--rbind", source, root_path.join(dest).to_str().unwrap_or("")])?;
-        run("mount", &["--make-rslave", root_path.join(dest).to_str().unwrap_or("")])?;
+    for source in ["/dev", "/proc", "/sys"] {
+        let directory = root_path.join(source.trim_start_matches('/'));
+        fs::create_dir_all(&directory).map_err(|e| e.to_string())?;
+        run("mount", &["--rbind", source, directory.to_str().unwrap_or("")])?;
+        run("mount", &["--make-rslave", directory.to_str().unwrap_or("")])?;
     }
+    // Give the chroot its own empty /run instead of binding the live session's
+    // /run. The live /run carries systemd and dbus state plus service lock files
+    // such as /run/adduser, and package post-installation scripts (lightdm,
+    // rtkit, colord, avahi) then fail with "could not open lock file
+    // /run/adduser" or try to talk to the live systemd. This is what made the
+    // desktop package stage abort with "dpkg returned an error code (1)".
+    let run_directory = root_path.join("run");
+    fs::create_dir_all(&run_directory).map_err(|e| e.to_string())?;
+    run("mount", &["-t", "tmpfs", "-o", "mode=0755", "tmpfs", run_directory.to_str().unwrap_or("")])?;
+    fs::create_dir_all(run_directory.join("lock")).map_err(|e| e.to_string())?;
 
     let uuid_root = output("blkid", &["-s", "UUID", "-o", "value", root])?;
     let uuid_efi = output("blkid", &["-s", "UUID", "-o", "value", efi])?;
@@ -512,8 +518,8 @@ fi
         username=config.username,
         package_stage=if online {
             format!("apt-get update
-# Never start services while packages configure: /run comes from the live session,
-# so invoke-rc.d and deb-systemd-invoke would target the live systemd and fail.
+# Never start services while packages configure: the chroot has its own /run,
+# so invoke-rc.d and deb-systemd-invoke stay inside the installed system.
 printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d
 chmod 0755 /usr/sbin/policy-rc.d
 # Keep debconf and perl quiet; the target locale is generated after this stage.
@@ -522,6 +528,10 @@ export LANG=C.UTF-8
 apt-get install -y {kernel} {grub} systemd-sysv systemd sudo network-manager locales keyboard-configuration os-prober
 if [ -f /etc/aetheros/packages-base.txt ]; then
   if ! xargs -r apt-get install -y < /etc/aetheros/packages-base.txt; then
+    echo 'Retrying the configuration of the base packages...' >&2
+    dpkg --configure -a >&2 || true
+  fi
+  if dpkg --audit | grep -q .; then
     echo 'AetherOS base packages failed to install. Unconfigured packages:' >&2
     dpkg --audit >&2 || true
     exit 1
@@ -532,6 +542,10 @@ else
 fi
 if [ -f /etc/aetheros/desktop-packages.txt ]; then
   if ! xargs -r apt-get install -y < /etc/aetheros/desktop-packages.txt; then
+    echo 'Retrying the configuration of the desktop packages...' >&2
+    dpkg --configure -a >&2 || true
+  fi
+  if dpkg --audit | grep -q .; then
     echo 'AetherOS desktop packages failed to install. Unconfigured packages:' >&2
     dpkg --audit >&2 || true
     exit 1
