@@ -511,19 +511,36 @@ fi
         keyboard=config.keyboard,
         username=config.username,
         package_stage=if online {
-            format!("apt-get update\napt-get install -y {kernel} {grub} systemd-sysv systemd sudo network-manager locales keyboard-configuration os-prober
+            format!("apt-get update
+# Never start services while packages configure: /run comes from the live session,
+# so invoke-rc.d and deb-systemd-invoke would target the live systemd and fail.
+printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d
+chmod 0755 /usr/sbin/policy-rc.d
+# Keep debconf and perl quiet; the target locale is generated after this stage.
+export LC_ALL=C.UTF-8
+export LANG=C.UTF-8
+apt-get install -y {kernel} {grub} systemd-sysv systemd sudo network-manager locales keyboard-configuration os-prober
 if [ -f /etc/aetheros/packages-base.txt ]; then
-  xargs -r apt-get install -y < /etc/aetheros/packages-base.txt
+  if ! xargs -r apt-get install -y < /etc/aetheros/packages-base.txt; then
+    echo 'AetherOS base packages failed to install. Unconfigured packages:' >&2
+    dpkg --audit >&2 || true
+    exit 1
+  fi
 else
   echo 'AetherOS package manifest is missing from the live ISO.' >&2
   exit 1
 fi
 if [ -f /etc/aetheros/desktop-packages.txt ]; then
-  xargs -r apt-get install -y < /etc/aetheros/desktop-packages.txt
+  if ! xargs -r apt-get install -y < /etc/aetheros/desktop-packages.txt; then
+    echo 'AetherOS desktop packages failed to install. Unconfigured packages:' >&2
+    dpkg --audit >&2 || true
+    exit 1
+  fi
 else
   echo 'AetherOS desktop package manifest is missing from the live ISO.' >&2
   exit 1
-fi", kernel=kernel_package(), grub=grub_efi_package())
+fi
+rm -f /usr/sbin/policy-rc.d", kernel=kernel_package(), grub=grub_efi_package())
         } else {
             String::from("# Offline mode: reuse the packages already present in the live ISO.")
         },
