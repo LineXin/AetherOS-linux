@@ -475,6 +475,9 @@ fn install_system(config: &InstallConfig, efi: &str, root: &str, online: bool) -
 
     let script = format!(r#"#!/bin/bash
 set -euo pipefail
+# The installer GUI gives this script no usable stdin. A package that asks a
+# question would get EOF and fail, so make such a question fail early instead.
+exec </dev/null
 export DEBIAN_FRONTEND=noninteractive
 echo '{hostname}' > /etc/hostname
 cat > /etc/hosts <<'EOF'
@@ -525,11 +528,21 @@ chmod 0755 /usr/sbin/policy-rc.d
 # Keep debconf and perl quiet; the target locale is generated after this stage.
 export LC_ALL=C.UTF-8
 export LANG=C.UTF-8
+# The live system already carries AetherOS-branded files that some packages
+# also ship: /etc/skel/.face, the xfce4 xsettings.xml channel and
+# /etc/lightdm/lightdm-gtk-greeter.conf. dpkg then stops at a "Configuration
+# file ..." question, reads EOF from stdin and aborts with "end of file on
+# stdin at conffile prompt". desktop-base, xfce4-settings and
+# lightdm-gtk-greeter stayed unconfigured and kept lightdm, light-locker,
+# xfce4 and xfce4-session unconfigured too. Keep the files already on disk and
+# never ask.
+mkdir -p /etc/apt/apt.conf.d
+printf 'Dpkg::Options {{\n  "--force-confdef";\n  "--force-confold";\n}};\n' > /etc/apt/apt.conf.d/90aetheros-conffiles
 apt-get install -y {kernel} {grub} systemd-sysv systemd sudo network-manager locales keyboard-configuration os-prober
 if [ -f /etc/aetheros/packages-base.txt ]; then
   if ! xargs -r apt-get install -y < /etc/aetheros/packages-base.txt; then
     echo 'Retrying the configuration of the base packages...' >&2
-    dpkg --configure -a >&2 || true
+    dpkg --force-confdef --force-confold --configure -a >&2 || true
   fi
   if dpkg --audit | grep -q .; then
     echo 'AetherOS base packages failed to install. Unconfigured packages:' >&2
@@ -543,7 +556,7 @@ fi
 if [ -f /etc/aetheros/desktop-packages.txt ]; then
   if ! xargs -r apt-get install -y < /etc/aetheros/desktop-packages.txt; then
     echo 'Retrying the configuration of the desktop packages...' >&2
-    dpkg --configure -a >&2 || true
+    dpkg --force-confdef --force-confold --configure -a >&2 || true
   fi
   if dpkg --audit | grep -q .; then
     echo 'AetherOS desktop packages failed to install. Unconfigured packages:' >&2
