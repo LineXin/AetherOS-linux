@@ -144,8 +144,15 @@ done
 $SUDO cp -L /etc/resolv.conf "$WORK/squashfs-root/etc/resolv.conf"
 if [ -n "$PKGS_TO_INSTALL" ]; then
   echo "Installing missing packages into squashfs:$PKGS_TO_INSTALL"
+  # The squashfs root is a copy of the live system, so it already carries
+  # AetherOS-branded files that packages also ship (/etc/skel/.face, the xfce4
+  # xsettings.xml channel, /etc/lightdm/lightdm-gtk-greeter.conf). dpkg then
+  # stops at a "Configuration file ..." question, and the repack waits on it or
+  # aborts with "end of file on stdin at conffile prompt". Keep the files that
+  # are already in the squashfs and never ask.
+  CONFFILE_OPTS="-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold"
   $SUDO chroot "$WORK/squashfs-root" env DEBIAN_FRONTEND=noninteractive apt-get update
-  $SUDO chroot "$WORK/squashfs-root" env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $PKGS_TO_INSTALL
+  $SUDO chroot "$WORK/squashfs-root" env DEBIAN_FRONTEND=noninteractive apt-get $CONFFILE_OPTS install -y --no-install-recommends $PKGS_TO_INSTALL
 fi
 
 echo "Running AetherOS hooks..."

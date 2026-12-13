@@ -61,9 +61,14 @@ if [ -f /etc/aetheros/packages-base.txt ]; then
     done < /etc/aetheros/packages-base.txt
 fi
 
+# The installer is not attached to a terminal, so dpkg must never stop at a
+# "Configuration file ..." question: it would read EOF and abort with
+# "end of file on stdin at conffile prompt". Keep the files that are already on
+# disk and never ask.
+CONFFILE_OPTS="-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold"
 echo "Installing base system and AetherOS packages..."
 chroot "$TARGET" env DEBIAN_FRONTEND=noninteractive apt-get update
-chroot "$TARGET" env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $BASE_PKGS
+chroot "$TARGET" env DEBIAN_FRONTEND=noninteractive apt-get $CONFFILE_OPTS install -y --no-install-recommends $BASE_PKGS
 
 echo "Copying AetherOS configs, branding, and binaries from LiveCD..."
 copy_path() {
