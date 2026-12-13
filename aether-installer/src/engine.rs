@@ -473,6 +473,19 @@ fn install_system(config: &InstallConfig, efi: &str, root: &str, online: bool) -
         "UUID={uuid_root} / ext4 defaults,noatime 0 1\nUUID={uuid_efi} /boot/efi vfat umask=0077 0 1\n"
     ))?;
 
+    if online {
+        // apt and dpkg must never stop at a conffile question in the chroot.
+        // The live system ships AetherOS-branded files that some packages also
+        // ship (/etc/skel/.face, the xfce4 xsettings.xml channel and
+        // /etc/lightdm/lightdm-gtk-greeter.conf). Without this policy dpkg asks
+        // "Configuration file ...", reads EOF from stdin and aborts with "end of
+        // file on stdin at conffile prompt". That left desktop-base,
+        // lightdm-gtk-greeter and xfce4-settings unconfigured.
+        let apt_conf = root_path.join("etc/apt/apt.conf.d");
+        fs::create_dir_all(&apt_conf).map_err(|e| e.to_string())?;
+        write_file(&apt_conf.join("90aetheros-conffiles"), "Dpkg::Options {\n  \"--force-confdef\";\n  \"--force-confold\";\n};\n")?;
+    }
+
     let script = format!(r#"#!/bin/bash
 set -euo pipefail
 # The installer GUI gives this script no usable stdin. A package that asks a
@@ -520,7 +533,7 @@ fi
         keyboard=config.keyboard,
         username=config.username,
         package_stage=if online {
-            format!("apt-get update
+            format!(r#"apt-get update
 # Never start services while packages configure: the chroot has its own /run,
 # so invoke-rc.d and deb-systemd-invoke stay inside the installed system.
 printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d
@@ -528,16 +541,8 @@ chmod 0755 /usr/sbin/policy-rc.d
 # Keep debconf and perl quiet; the target locale is generated after this stage.
 export LC_ALL=C.UTF-8
 export LANG=C.UTF-8
-# The live system already carries AetherOS-branded files that some packages
-# also ship: /etc/skel/.face, the xfce4 xsettings.xml channel and
-# /etc/lightdm/lightdm-gtk-greeter.conf. dpkg then stops at a "Configuration
-# file ..." question, reads EOF from stdin and aborts with "end of file on
-# stdin at conffile prompt". desktop-base, xfce4-settings and
-# lightdm-gtk-greeter stayed unconfigured and kept lightdm, light-locker,
-# xfce4 and xfce4-session unconfigured too. Keep the files already on disk and
-# never ask.
-mkdir -p /etc/apt/apt.conf.d
-printf 'Dpkg::Options {{\n  "--force-confdef";\n  "--force-confold";\n}};\n' > /etc/apt/apt.conf.d/90aetheros-conffiles
+# The installer wrote /etc/apt/apt.conf.d/90aetheros-conffiles. That policy
+# makes apt and dpkg keep the files already on disk and never ask about them.
 apt-get install -y {kernel} {grub} systemd-sysv systemd sudo network-manager locales keyboard-configuration os-prober
 if [ -f /etc/aetheros/packages-base.txt ]; then
   if ! xargs -r apt-get install -y < /etc/aetheros/packages-base.txt; then
@@ -567,7 +572,8 @@ else
   echo 'AetherOS desktop package manifest is missing from the live ISO.' >&2
   exit 1
 fi
-rm -f /usr/sbin/policy-rc.d", kernel=kernel_package(), grub=grub_efi_package())
+rm -f /usr/sbin/policy-rc.d
+rm -f /etc/apt/apt.conf.d/90aetheros-conffiles"#, kernel=kernel_package(), grub=grub_efi_package())
         } else {
             String::from("# Offline mode: reuse the packages already present in the live ISO.")
         },
