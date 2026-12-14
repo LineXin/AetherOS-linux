@@ -42,6 +42,50 @@ fn grub_efi_target() -> &'static str {
     }
 }
 
+// Secure Boot only accepts a loader signed with the Microsoft key. The plain
+// grubx64.efi that grub-efi-amd64 ships is unsigned: firmware with Secure Boot
+// enabled refuses it and the machine stops at "No Bootable Device". shim does
+// the signing job and then starts the signed grub.
+fn grub_signed_packages() -> &'static str {
+    if cfg!(target_arch = "aarch64") {
+        "shim-signed grub-efi-arm64-signed"
+    } else {
+        "shim-signed grub-efi-amd64-signed"
+    }
+}
+
+fn shim_efi_name() -> &'static str {
+    if cfg!(target_arch = "aarch64") {
+        "shimaa64.efi"
+    } else {
+        "shimx64.efi"
+    }
+}
+
+fn mok_efi_name() -> &'static str {
+    if cfg!(target_arch = "aarch64") {
+        "mmaa64.efi"
+    } else {
+        "mmx64.efi"
+    }
+}
+
+fn grub_efi_binary() -> &'static str {
+    if cfg!(target_arch = "aarch64") {
+        "grubaa64.efi"
+    } else {
+        "grubx64.efi"
+    }
+}
+
+fn fallback_efi_name() -> &'static str {
+    if cfg!(target_arch = "aarch64") {
+        "BOOTAA64.EFI"
+    } else {
+        "BOOTX64.EFI"
+    }
+}
+
 static CANCEL_REQUESTED: AtomicBool = AtomicBool::new(false);
 
 extern "C" fn handle_cancel_signal(_: i32) {
@@ -329,6 +373,76 @@ fn write_file(path: &Path, contents: &str) -> Result<(), String> {
     fs::write(path, contents).map_err(|e| format!("Could not write {}: {e}", path.display()))
 }
 
+/// Many firmwares (Acer laptops, for example) ignore the removable-media
+/// fallback path and only start an entry stored in NVRAM. grub-install can
+/// return success inside the chroot without writing that entry, because the
+/// EFI variables are not always writable there. Check the firmware list and
+/// add the missing "AetherOS" entry here.
+fn ensure_efi_boot_entry(efi: &str) {
+    if !Path::new("/sys/firmware/efi/efivars").exists() {
+        eprintln!("warning: EFI variables are not available; skipping the boot entry check.");
+        return;
+    }
+    let entries = match output("efibootmgr", &[]) {
+        Ok(entries) => entries,
+        Err(error) => {
+            eprintln!("warning: cannot read the EFI boot entries: {error}");
+            return;
+        }
+    };
+    if entries
+        .lines()
+        .any(|line| line.split_whitespace().nth(1) == Some("AetherOS"))
+    {
+        return;
+    }
+    let disk = match output("lsblk", &["-dn", "-o", "PKNAME", efi]) {
+        Ok(disk) if !disk.is_empty() => disk,
+        _ => {
+            eprintln!("warning: cannot find the disk of {efi}; skipping the boot entry.");
+            return;
+        }
+    };
+    let part = match output("lsblk", &["-dn", "-o", "PARTN", efi]) {
+        Ok(part) if !part.is_empty() => part,
+        _ => {
+            eprintln!("warning: cannot find the partition number of {efi}; skipping the boot entry.");
+            return;
+        }
+    };
+    let loader_dir = Path::new(TARGET).join("boot/efi/EFI/AetherOS");
+    let mut loaders = Vec::new();
+    for name in [shim_efi_name(), grub_efi_binary()] {
+        if loader_dir.join(name).is_file() {
+            loaders.push(format!("\\EFI\\AetherOS\\{name}"));
+        }
+    }
+    if loaders.is_empty() {
+        eprintln!("warning: the EFI partition holds no AetherOS loader; the system may not boot.");
+        return;
+    }
+    for loader in loaders {
+        let status = Command::new("efibootmgr")
+            .arg("-c")
+            .arg("-d")
+            .arg(&disk)
+            .arg("-p")
+            .arg(&part)
+            .arg("-L")
+            .arg("AetherOS")
+            .arg("-l")
+            .arg(&loader)
+            .status();
+        if matches!(status, Ok(status) if status.success()) {
+            println!("Added the AetherOS UEFI boot entry ({loader}).");
+            return;
+        }
+    }
+    eprintln!(
+        "warning: could not add the AetherOS UEFI boot entry. Choose it in the firmware boot menu."
+    );
+}
+
 fn chroot(target: &str, script: &str) -> Result<(), String> {
     let script_path = Path::new(target).join("tmp/aetheros-configure.sh");
     write_file(&script_path, script)?;
@@ -607,7 +721,40 @@ rm -f /etc/apt/apt.conf.d/90aetheros-conffiles"#, kernel=kernel_package(), grub=
     let post = format!(r###"#!/bin/bash
 set -euo pipefail
 update-initramfs -u -k all
-grub-install --target={grub_target} --efi-directory=/boot/efi --bootloader-id=AetherOS --recheck
+# Install the signed loader first. shim carries the Microsoft signature, so a
+# machine with Secure Boot enabled starts it; the plain grub is unsigned.
+apt-get install -y --no-install-recommends {signed_packages} >/dev/null 2>&1 || true
+if grub-install --target={grub_target} --efi-directory=/boot/efi --bootloader-id=AetherOS --recheck --uefi-secure-boot; then
+  echo 'Installed the signed UEFI bootloader (shim).'
+else
+  echo 'The signed bootloader is not available; installing the plain UEFI bootloader.' >&2
+  grub-install --target={grub_target} --efi-directory=/boot/efi --bootloader-id=AetherOS --recheck
+fi
+esp=/boot/efi
+loader_dir=$esp/EFI/AetherOS
+fallback_dir=$esp/EFI/BOOT
+if [ ! -f "$loader_dir/{grub_binary}" ]; then
+  echo 'The installer did not write a UEFI loader to the EFI partition.' >&2
+  exit 1
+fi
+# Firmware that ignores the NVRAM entry only looks at the removable-media path.
+# Put a loader there too, so the disk stays bootable without a boot entry.
+mkdir -p "$fallback_dir"
+if [ -f "$loader_dir/{shim_name}" ]; then
+  cp -f "$loader_dir/{shim_name}" "$fallback_dir/{fallback_name}"
+  if [ -f "$loader_dir/{mok_name}" ]; then
+    cp -f "$loader_dir/{mok_name}" "$fallback_dir/{mok_name}"
+  fi
+else
+  cp -f "$loader_dir/{grub_binary}" "$fallback_dir/{fallback_name}"
+fi
+cp -f "$loader_dir/{grub_binary}" "$fallback_dir/{grub_binary}"
+# grub started from EFI/BOOT reads its config from that directory, so point it
+# at the real config on the root partition.
+cat > "$fallback_dir/grub.cfg" <<'EOF'
+search --no-floppy --set=root --fs-uuid {uuid_root}
+configfile /boot/grub/grub.cfg
+EOF
 if command -v os-prober >/dev/null 2>&1; then
   if ! grep -q '^GRUB_DISABLE_OS_PROBER=false$' /etc/default/grub; then
     echo 'GRUB_DISABLE_OS_PROBER=false' >> /etc/default/grub
@@ -620,9 +767,19 @@ if [ -f /etc/sudoers.d/aetherhub ]; then
   chmod 0440 /etc/sudoers.d/aetherhub
   visudo -cf /etc/sudoers.d/aetherhub
 fi
-"###, grub_target=grub_efi_target());
+"###,
+        grub_target = grub_efi_target(),
+        signed_packages = grub_signed_packages(),
+        grub_binary = grub_efi_binary(),
+        shim_name = shim_efi_name(),
+        mok_name = mok_efi_name(),
+        fallback_name = fallback_efi_name(),
+        uuid_root = uuid_root,
+    );
     report_progress("Installing the UEFI bootloader");
     chroot(TARGET, &post)?;
+    report_progress("Checking the UEFI boot entries");
+    ensure_efi_boot_entry(efi);
 
     report_progress("Finalizing installation");
     Ok(())
