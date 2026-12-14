@@ -407,17 +407,21 @@ fn resolve_target(selections: &Selections) -> Result<(&'static str, Vec<String>,
     } else if selections.dual.is_active() {
         let root = selections.root_partition.text().to_string();
         let efi = selections.efi_partition.text().to_string();
-        if root.is_empty() || efi.is_empty() {
-            return Err("Enter the existing root and EFI partitions.".into());
+        if root.is_empty() {
+            return Err("Enter the existing Linux root partition.".into());
         }
-        Ok(("dual", vec![root.clone(), efi], format!("FORMAT {root}")))
+        // An empty EFI field selects Legacy (BIOS) mode; the engine checks that
+        // a UEFI computer receives an EFI partition.
+        let efi_argument = if efi.is_empty() { "-".to_string() } else { efi };
+        Ok(("dual", vec![root.clone(), efi_argument], format!("FORMAT {root}")))
     } else if selections.manual.is_active() {
         let root = selections.root_partition.text().to_string();
         let efi = selections.efi_partition.text().to_string();
-        if root.is_empty() || efi.is_empty() {
-            return Err("Enter the existing root and EFI partitions.".into());
+        if root.is_empty() {
+            return Err("Enter the existing Linux root partition.".into());
         }
-        Ok(("manual", vec![root.clone(), efi], format!("FORMAT {root}")))
+        let efi_argument = if efi.is_empty() { "-".to_string() } else { efi };
+        Ok(("manual", vec![root.clone(), efi_argument], format!("FORMAT {root}")))
     } else {
         Err("Choose an installation mode.".into())
     }
@@ -678,7 +682,7 @@ fn build_ui(app: &Application) {
     let dual = CheckButton::with_label("Dual Boot — use an existing dedicated Linux partition");
     dual.set_group(Some(&clean));
     dual.add_css_class("choice-card");
-    let manual = CheckButton::with_label("Manual — specify the existing root and EFI partitions");
+    let manual = CheckButton::with_label("Manual — specify existing root (and EFI) partitions");
     manual.set_group(Some(&clean));
     manual.add_css_class("choice-card");
     disk_page.append(&clean);
@@ -686,12 +690,12 @@ fn build_ui(app: &Application) {
     disk_page.append(&manual);
 
     let root_partition = text_entry(&disk_page, "Linux root partition (Dual Boot / Manual)", "Example: /dev/sda3");
-    let efi_partition = text_entry(&disk_page, "Existing EFI System Partition", "Example: /dev/sda1");
+    let efi_partition = text_entry(&disk_page, "Existing EFI System Partition (UEFI only — leave empty for Legacy BIOS)", "Example: /dev/sda1");
     let disk_status = paragraph("");
     disk_status.add_css_class("status-message");
     disk_status.set_visible(false);
     disk_page.append(&disk_status);
-    let disk_note = paragraph("The EFI partition is reused and is never formatted in Dual Boot or Manual mode. The selected Linux root partition will be formatted.");
+    let disk_note = paragraph("The EFI partition is reused and is never formatted in Dual Boot or Manual mode. The selected Linux root partition will be formatted. A Legacy (BIOS) installation needs no EFI partition: leave that field empty.");
     disk_note.add_css_class("muted-note");
     disk_page.append(&disk_note);
     stack.add_named(&disk_page, Some(PAGES[4]));
@@ -882,7 +886,7 @@ fn build_ui(app: &Application) {
     success_title.set_xalign(0.0);
     finish_card.append(&success_mark);
     finish_card.append(&success_title);
-    finish_card.append(&paragraph("Your AetherOS system has been configured and the UEFI bootloader has been installed."));
+    finish_card.append(&paragraph("Your AetherOS system has been configured and the bootloader has been installed."));
     finish.append(&finish_card);
     stack.add_named(&finish, Some(PAGES[8]));
 
@@ -943,13 +947,6 @@ fn build_ui(app: &Application) {
         let visible = !logs_scroll_toggle.is_visible();
         logs_scroll_toggle.set_visible(visible);
         logs_toggle_button.set_label(if visible { "Hide logs" } else { "Show logs" });
-        if visible {
-            let scroll = logs_scroll_toggle.clone();
-            gtk::glib::idle_add_local_once(move || {
-                let adjustment = scroll.vadjustment();
-                adjustment.set_value(adjustment.upper() - adjustment.page_size());
-            });
-        }
     });
 
     let selections = Rc::new(Selections {
@@ -1162,10 +1159,15 @@ fn build_ui(app: &Application) {
                     args.first().map(String::as_str).unwrap_or("the selected disk")
                 )
             } else {
+                let efi = args.get(1).map(String::as_str).unwrap_or("");
+                let boot = if efi.is_empty() || efi == "-" {
+                    String::from("The bootloader will be written to the disk that holds this partition.")
+                } else {
+                    format!("The EFI partition {efi} will be reused without formatting.")
+                };
                 format!(
-                    "The Linux root partition {} will be formatted. The EFI partition {} will be reused without formatting.",
-                    args.first().map(String::as_str).unwrap_or("the selected root partition"),
-                    args.get(1).map(String::as_str).unwrap_or("the selected EFI partition")
+                    "The Linux root partition {} will be formatted. {boot}",
+                    args.first().map(String::as_str).unwrap_or("the selected root partition")
                 )
             };
             let message = format!(
@@ -1377,7 +1379,6 @@ fn build_ui(app: &Application) {
         let nav_done = nav_next.clone();
         let counter_done = counter_next.clone();
         let logs_done = progress_logs_next.clone();
-        let logs_scroll_done = logs_scroll_next.clone();
 
         gtk::glib::timeout_add_local(Duration::from_millis(100), move || {
             loop {
@@ -1387,25 +1388,8 @@ fn build_ui(app: &Application) {
                         description_done.set_text("The current operation is reported directly by the installation engine.");
                     }
                     Ok(InstallEvent::Log(line)) => {
-                        // Follow new output while the view is already at the
-                        // bottom; if the user scrolled up to read earlier
-                        // lines, leave their position untouched.
-                        let follow_output = {
-                            let adjustment = logs_scroll_done.vadjustment();
-                            adjustment.value() + adjustment.page_size()
-                                >= adjustment.upper() - 24.0
-                        };
-
                         let mut end = logs_done.end_iter();
                         logs_done.insert(&mut end, &format!("{line}\n"));
-
-                        if follow_output {
-                            let scroll = logs_scroll_done.clone();
-                            gtk::glib::idle_add_local_once(move || {
-                                let adjustment = scroll.vadjustment();
-                                adjustment.set_value(adjustment.upper() - adjustment.page_size());
-                            });
-                        }
                     }
                     Ok(InstallEvent::Finished(Ok(()))) => {
                         animation_done.set(false);
@@ -1415,7 +1399,7 @@ fn build_ui(app: &Application) {
                         close_done.set_sensitive(true);
                         close_done.set_label("Close");
                         animate_label(&operation_done, "Installation finished", animations_enabled_next);
-                        description_done.set_text("AetherOS has been installed and the UEFI bootloader is ready.");
+                        description_done.set_text("AetherOS has been installed and the bootloader is ready.");
                         error_done.set_text("");
                         error_done.set_visible(false);
                         current_done.set(8);
