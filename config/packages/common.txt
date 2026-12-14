@@ -83,6 +83,9 @@ dmidecode
 ethtool
 grub-pc-bin
 grub-efi-amd64-bin
+# Signed Secure Boot chain (shim + signed grub) for UEFI machines.
+shim-signed
+grub-efi-amd64-signed
 cracklib-runtime
 wamerican
 locales

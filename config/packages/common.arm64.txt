@@ -77,6 +77,9 @@ pciutils
 dmidecode
 ethtool
 grub-efi-arm64-bin
+# Signed Secure Boot chain (shim + signed grub) for UEFI machines.
+shim-signed
+grub-efi-arm64-signed
 cracklib-runtime
 wamerican
 locales
