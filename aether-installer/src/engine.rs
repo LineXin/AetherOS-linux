@@ -86,6 +86,32 @@ fn fallback_efi_name() -> &'static str {
     }
 }
 
+// Legacy (BIOS/CSM) boot writes the grub core image to the disk boot sector and
+// loads it from the i386-pc modules. Debian ships this path on amd64 only.
+fn grub_bios_package() -> &'static str {
+    "grub-pc"
+}
+
+fn grub_bios_target() -> &'static str {
+    "i386-pc"
+}
+
+fn bios_boot_supported() -> bool {
+    cfg!(target_arch = "x86_64")
+}
+
+// GPT reserves no space in front of the first partition, so grub needs its own
+// 1 MiB BIOS boot partition with this type GUID.
+fn bios_boot_partition_guid() -> &'static str {
+    "21686148-6449-6E6F-744E-656564454649"
+}
+
+/// The firmware decides which bootloader the installer must write. EFI
+/// variables exist only when the machine booted the live media in UEFI mode.
+fn firmware_is_uefi() -> bool {
+    Path::new("/sys/firmware/efi").exists()
+}
+
 static CANCEL_REQUESTED: AtomicBool = AtomicBool::new(false);
 
 extern "C" fn handle_cancel_signal(_: i32) {
@@ -303,7 +329,15 @@ fn child_partitions(disk: &str) -> Result<Vec<String>, String> {
     Ok(result)
 }
 
-fn prepare_clean_disk(disk: &str, confirmation: &str) -> Result<(String, String), String> {
+/// Target layout: the root partition, the EFI System Partition (UEFI only) and
+/// the disk that receives the bootloader (Legacy BIOS only).
+struct Layout {
+    root: String,
+    efi: Option<String>,
+    disk: String,
+}
+
+fn prepare_clean_disk(disk: &str, confirmation: &str, uefi: bool) -> Result<Layout, String> {
     if !safe_device(disk) {
         return Err("Invalid disk path.".into());
     }
@@ -321,49 +355,91 @@ fn prepare_clean_disk(disk: &str, confirmation: &str) -> Result<(String, String)
 
     eprintln!("WARNING: partition table and all data on {disk} will be erased.");
     run("parted", &["-s", disk, "mklabel", "gpt"])?;
-    run("parted", &["-s", disk, "mkpart", "ESP", "fat32", "1MiB", "513MiB"])?;
-    run("parted", &["-s", disk, "set", "1", "esp", "on"])?;
-    run("parted", &["-s", disk, "mkpart", "AetherOS", "ext4", "513MiB", "100%"])?;
+    if uefi {
+        run("parted", &["-s", disk, "mkpart", "ESP", "fat32", "1MiB", "513MiB"])?;
+        run("parted", &["-s", disk, "set", "1", "esp", "on"])?;
+        run("parted", &["-s", disk, "mkpart", "AetherOS", "ext4", "513MiB", "100%"])?;
+    } else {
+        // Legacy boot keeps the whole root partition. Reserve the first 1 MiB
+        // for the grub core image instead of shrinking the root partition.
+        run("parted", &["-s", disk, "mkpart", "primary", "1MiB", "2MiB"])?;
+        run("parted", &["-s", disk, "set", "1", "bios_grub", "on"])?;
+        run("parted", &["-s", disk, "mkpart", "AetherOS", "ext4", "2MiB", "100%"])?;
+    }
     run("partprobe", &[disk])?;
     run("udevadm", &["settle"])?;
 
     let partitions = child_partitions(disk)?;
     if partitions.len() < 2 {
-        return Err("Partitioning did not create the expected EFI and root partitions.".into());
+        return Err("Partitioning did not create the expected boot and root partitions.".into());
     }
-    Ok((partitions[0].clone(), partitions[1].clone()))
+    Ok(Layout {
+        efi: if uefi { Some(partitions[0].clone()) } else { None },
+        root: partitions[1].clone(),
+        disk: disk.to_string(),
+    })
 }
 
-fn prepare_existing_partitions(root: &str, efi: &str, confirmation: &str) -> Result<(String, String), String> {
-    if !safe_device(root) || !safe_device(efi) || root == efi {
-        return Err("Select two different valid partition paths.".into());
-    }
-    if !is_partition(root)? || !is_partition(efi)? {
-        return Err("Root and EFI targets must both be existing partitions.".into());
+fn prepare_existing_partitions(
+    root: &str,
+    efi: Option<&str>,
+    confirmation: &str,
+    uefi: bool,
+) -> Result<Layout, String> {
+    if !safe_device(root) || !is_partition(root)? {
+        return Err("The root target must be an existing partition.".into());
     }
     if confirmation != format!("FORMAT {root}") {
         return Err(format!("Confirmation did not match. Type exactly: FORMAT {root}"));
     }
+    let disk_name = output("lsblk", &["-dn", "-o", "PKNAME", root])?;
+    if disk_name.is_empty() {
+        return Err("Cannot find the disk that holds the selected root partition.".into());
+    }
+    let disk = format!("/dev/{disk_name}");
+
+    let efi = if uefi {
+        let efi = efi.ok_or("An existing EFI System Partition is required on a UEFI computer.")?;
+        if !safe_device(efi) || efi == root || !is_partition(efi)? {
+            return Err("Select a different valid EFI partition path.".into());
+        }
+        ensure_unmounted(efi)?;
+        let efi_fs = output("lsblk", &["-dn", "-o", "FSTYPE", efi])?.to_ascii_lowercase();
+        if efi_fs != "vfat" {
+            return Err("The selected EFI partition is not identified as an EFI System Partition (FAT32).".into());
+        }
+        let efi_parent = output("lsblk", &["-dn", "-o", "PKNAME", efi])?;
+        if efi_parent != disk_name {
+            return Err("The root and EFI partitions must belong to the same physical disk.".into());
+        }
+        Some(efi.to_string())
+    } else {
+        // Legacy boot has no EFI partition. On GPT the grub core image needs a
+        // BIOS boot partition, so refuse a layout that cannot hold it.
+        let table = output("lsblk", &["-dn", "-o", "PTTYPE", &disk])?.to_ascii_lowercase();
+        if table == "gpt" {
+            let types = output("lsblk", &["-lnpo", "PARTTYPE", &disk])?.to_ascii_uppercase();
+            if !types.contains(&bios_boot_partition_guid().to_ascii_uppercase()) {
+                return Err(format!(
+                    "{disk} uses a GPT partition table without a BIOS boot partition. Create a 1 MiB unformatted partition with the bios_grub flag, or use a disk with an MS-DOS partition table."
+                ));
+            }
+        }
+        None
+    };
+
     ensure_unmounted(root)?;
-    ensure_unmounted(efi)?;
-
-    let efi_fs = output("lsblk", &["-dn", "-o", "FSTYPE", efi])?.to_ascii_lowercase();
-    if efi_fs != "vfat" {
-        return Err("The selected EFI partition is not identified as an EFI System Partition (FAT32).".into());
-    }
-
-    let root_parent = output("lsblk", &["-dn", "-o", "PKNAME", root])?;
-    let efi_parent = output("lsblk", &["-dn", "-o", "PKNAME", efi])?;
-    if root_parent.is_empty() || root_parent != efi_parent {
-        return Err("The root and EFI partitions must belong to the same physical disk.".into());
-    }
     let root_fs = output("lsblk", &["-dn", "-o", "FSTYPE", root])?.to_ascii_lowercase();
     if ["ntfs", "vfat", "fat", "exfat", "swap"].contains(&root_fs.as_str()) {
         return Err("The selected root partition has a Windows, EFI, or swap filesystem. Choose a dedicated Linux root partition.".into());
     }
 
     // Reformat only the explicitly confirmed Linux root partition; the EFI partition is preserved.
-    Ok((efi.to_string(), root.to_string()))
+    Ok(Layout {
+        efi,
+        root: root.to_string(),
+        disk,
+    })
 }
 
 fn write_file(path: &Path, contents: &str) -> Result<(), String> {
@@ -526,18 +602,22 @@ fn install_aetheros_assets() -> Result<(), String> {
     Ok(())
 }
 
-fn install_system(config: &InstallConfig, efi: &str, root: &str, online: bool) -> Result<(), String> {
+fn install_system(config: &InstallConfig, layout: &Layout, online: bool) -> Result<(), String> {
     let _mount_guard = MountGuard;
     report_progress("Formatting target partitions");
     if config.mode == Mode::Clean {
-        run("mkfs.fat", &["-F", "32", efi])?;
+        if let Some(efi) = layout.efi.as_deref() {
+            run("mkfs.fat", &["-F", "32", efi])?;
+        }
     }
-    run("mkfs.ext4", &["-F", root])?;
+    run("mkfs.ext4", &["-F", &layout.root])?;
     let root_path = PathBuf::from(TARGET);
     fs::create_dir_all(&root_path).map_err(|e| e.to_string())?;
-    run("mount", &[root, TARGET])?;
-    fs::create_dir_all(root_path.join("boot/efi")).map_err(|e| e.to_string())?;
-    run("mount", &[efi, root_path.join("boot/efi").to_str().unwrap_or("")])?;
+    run("mount", &[&layout.root, TARGET])?;
+    if let Some(efi) = layout.efi.as_deref() {
+        fs::create_dir_all(root_path.join("boot/efi")).map_err(|e| e.to_string())?;
+        run("mount", &[efi, root_path.join("boot/efi").to_str().unwrap_or("")])?;
+    }
 
     if online {
         report_progress("Installing the Debian base system");
@@ -581,11 +661,13 @@ fn install_system(config: &InstallConfig, efi: &str, root: &str, online: bool) -
     run("mount", &["-t", "tmpfs", "-o", "mode=0755", "tmpfs", run_directory.to_str().unwrap_or("")])?;
     fs::create_dir_all(run_directory.join("lock")).map_err(|e| e.to_string())?;
 
-    let uuid_root = output("blkid", &["-s", "UUID", "-o", "value", root])?;
-    let uuid_efi = output("blkid", &["-s", "UUID", "-o", "value", efi])?;
-    write_file(&root_path.join("etc/fstab"), &format!(
-        "UUID={uuid_root} / ext4 defaults,noatime 0 1\nUUID={uuid_efi} /boot/efi vfat umask=0077 0 1\n"
-    ))?;
+    let uuid_root = output("blkid", &["-s", "UUID", "-o", "value", &layout.root])?;
+    let mut fstab = format!("UUID={uuid_root} / ext4 defaults,noatime 0 1\n");
+    if let Some(efi) = layout.efi.as_deref() {
+        let uuid_efi = output("blkid", &["-s", "UUID", "-o", "value", efi])?;
+        fstab.push_str(&format!("UUID={uuid_efi} /boot/efi vfat umask=0077 0 1\n"));
+    }
+    write_file(&root_path.join("etc/fstab"), &fstab)?;
 
     if online {
         // apt and dpkg must never stop at a conffile question in the chroot.
@@ -687,7 +769,7 @@ else
   exit 1
 fi
 rm -f /usr/sbin/policy-rc.d
-rm -f /etc/apt/apt.conf.d/90aetheros-conffiles"#, kernel=kernel_package(), grub=grub_efi_package())
+rm -f /etc/apt/apt.conf.d/90aetheros-conffiles"#, kernel=kernel_package(), grub=if layout.efi.is_some() { grub_efi_package() } else { grub_bios_package() })
         } else {
             String::from("# Offline mode: reuse the packages already present in the live ISO.")
         },
@@ -718,10 +800,8 @@ rm -f /etc/apt/apt.conf.d/90aetheros-conffiles"#, kernel=kernel_package(), grub=
     }
     password_input.clear();
 
-    let post = format!(r###"#!/bin/bash
-set -euo pipefail
-update-initramfs -u -k all
-# Install the signed loader first. shim carries the Microsoft signature, so a
+    let bootloader_stage = if layout.efi.is_some() {
+        format!(r###"# Install the signed loader first. shim carries the Microsoft signature, so a
 # machine with Secure Boot enabled starts it; the plain grub is unsigned.
 apt-get install -y --no-install-recommends {signed_packages} >/dev/null 2>&1 || true
 if grub-install --target={grub_target} --efi-directory=/boot/efi --bootloader-id=AetherOS --recheck --uefi-secure-boot; then
@@ -755,6 +835,33 @@ cat > "$fallback_dir/grub.cfg" <<'EOF'
 search --no-floppy --set=root --fs-uuid {uuid_root}
 configfile /boot/grub/grub.cfg
 EOF
+"###,
+            grub_target = grub_efi_target(),
+            signed_packages = grub_signed_packages(),
+            grub_binary = grub_efi_binary(),
+            shim_name = shim_efi_name(),
+            mok_name = mok_efi_name(),
+            fallback_name = fallback_efi_name(),
+            uuid_root = uuid_root,
+        )
+    } else {
+        // Legacy BIOS boot writes the grub core image to the disk boot sector.
+        // The debconf answer keeps grub-pc from asking for a disk.
+        format!(r###"printf 'grub-pc grub-pc/install_devices multiselect {disk}\n' | debconf-set-selections || true
+if ! grub-install --target={bios_target} --recheck --no-floppy {disk}; then
+  echo 'The BIOS bootloader could not be installed on {disk}.' >&2
+  exit 1
+fi
+echo 'Installed the BIOS bootloader on {disk}.'
+"###,
+            disk = layout.disk,
+            bios_target = grub_bios_target(),
+        )
+    };
+    let post = format!(r###"#!/bin/bash
+set -euo pipefail
+update-initramfs -u -k all
+{bootloader}
 if command -v os-prober >/dev/null 2>&1; then
   if ! grep -q '^GRUB_DISABLE_OS_PROBER=false$' /etc/default/grub; then
     echo 'GRUB_DISABLE_OS_PROBER=false' >> /etc/default/grub
@@ -768,18 +875,18 @@ if [ -f /etc/sudoers.d/aetherhub ]; then
   visudo -cf /etc/sudoers.d/aetherhub
 fi
 "###,
-        grub_target = grub_efi_target(),
-        signed_packages = grub_signed_packages(),
-        grub_binary = grub_efi_binary(),
-        shim_name = shim_efi_name(),
-        mok_name = mok_efi_name(),
-        fallback_name = fallback_efi_name(),
-        uuid_root = uuid_root,
+        bootloader = bootloader_stage,
     );
-    report_progress("Installing the UEFI bootloader");
+    report_progress(if layout.efi.is_some() {
+        "Installing the UEFI bootloader"
+    } else {
+        "Installing the Legacy BIOS bootloader"
+    });
     chroot(TARGET, &post)?;
-    report_progress("Checking the UEFI boot entries");
-    ensure_efi_boot_entry(efi);
+    if let Some(efi) = layout.efi.as_deref() {
+        report_progress("Checking the UEFI boot entries");
+        ensure_efi_boot_entry(efi);
+    }
 
     report_progress("Finalizing installation");
     Ok(())
@@ -801,21 +908,24 @@ pub fn execute(config: InstallConfig) -> Result<(), String> {
     if Command::new("mountpoint").args(["-q", TARGET]).status().map(|s| s.success()).unwrap_or(false) {
         return Err("The installer target mountpoint is already in use. Unmount it and retry.".into());
     }
-    if !Path::new("/sys/firmware/efi").exists() {
-        return Err("This first installer engine supports UEFI systems only. Boot the live USB in UEFI mode.".into());
+    // Legacy BIOS boot has no EFI partition and no NVRAM entry. Detect the
+    // firmware the live media booted with and write the matching bootloader.
+    let uefi = firmware_is_uefi();
+    if !uefi && !bios_boot_supported() {
+        return Err("This computer starts in Legacy (BIOS) mode, and AetherOS can install a Legacy bootloader on amd64 only. Boot the live USB in UEFI mode.".into());
     }
+    println!("Firmware mode: {}.", if uefi { "UEFI" } else { "Legacy (BIOS)" });
 
     report_progress("Preparing the selected disk layout");
-    let (efi, root) = match config.mode {
-        Mode::Clean => prepare_clean_disk(&config.disk, &config.confirmation)?,
+    let layout = match config.mode {
+        Mode::Clean => prepare_clean_disk(&config.disk, &config.confirmation, uefi)?,
         Mode::DualBoot | Mode::Manual => {
             let root = config.root_partition.as_deref().ok_or("A dedicated Linux root partition is required.")?;
-            let efi = config.efi_partition.as_deref().ok_or("An existing EFI System Partition is required.")?;
-            prepare_existing_partitions(root, efi, &config.confirmation)?
+            prepare_existing_partitions(root, config.efi_partition.as_deref(), &config.confirmation, uefi)?
         }
     };
 
-    install_system(&config, &efi, &root, online)
+    install_system(&config, &layout, online)
 }
 
 pub fn internet_available() -> bool {
