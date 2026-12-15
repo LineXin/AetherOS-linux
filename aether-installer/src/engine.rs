@@ -354,6 +354,23 @@ fn prepare_clean_disk(disk: &str, confirmation: &str, uefi: bool) -> Result<Layo
     }
 
     eprintln!("WARNING: partition table and all data on {disk} will be erased.");
+    // Old labels left on the disk make grub see more than one partition table.
+    // It then refuses to embed its core image ("Embedding is not possible").
+    // Remove every signature and zero the first and last 2 MiB before the new
+    // GPT label is written.
+    if let Ok(old) = child_partitions(disk) {
+        for part in old {
+            let _ = Command::new("wipefs").args(["-a", "-f", &part]).status();
+        }
+    }
+    let _ = Command::new("wipefs").args(["-a", "-f", disk]).status();
+    let zero = format!("of={disk}");
+    run("dd", &["if=/dev/zero", &zero, "bs=1M", "count=2", "conv=fsync"])?;
+    let size_mib = bytes / (1024 * 1024);
+    if size_mib > 4 {
+        let seek = format!("seek={}", size_mib - 2);
+        run("dd", &["if=/dev/zero", &zero, "bs=1M", &seek, "count=2", "conv=fsync"])?;
+    }
     run("parted", &["-s", disk, "mklabel", "gpt"])?;
     if uefi {
         run("parted", &["-s", disk, "mkpart", "ESP", "fat32", "1MiB", "513MiB"])?;
@@ -366,12 +383,27 @@ fn prepare_clean_disk(disk: &str, confirmation: &str, uefi: bool) -> Result<Layo
         run("parted", &["-s", disk, "set", "1", "bios_grub", "on"])?;
         run("parted", &["-s", disk, "mkpart", "AetherOS", "ext4", "2MiB", "100%"])?;
     }
-    run("partprobe", &[disk])?;
-    run("udevadm", &["settle"])?;
-
-    let partitions = child_partitions(disk)?;
+    let mut partitions = Vec::new();
+    for _ in 0..10 {
+        run("partprobe", &[disk])?;
+        run("udevadm", &["settle"])?;
+        partitions = child_partitions(disk)?;
+        if partitions.len() >= 2 {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(500));
+    }
     if partitions.len() < 2 {
         return Err("Partitioning did not create the expected boot and root partitions.".into());
+    }
+    if !uefi {
+        // Without the bios_grub type GUID grub cannot embed its core image on GPT.
+        let types = output("lsblk", &["-lnpo", "PARTTYPE", disk])?.to_ascii_uppercase();
+        if !types.contains(&bios_boot_partition_guid().to_ascii_uppercase()) {
+            return Err(format!(
+                "Partitioning did not create the BIOS boot partition on {disk}. The Legacy bootloader cannot be installed."
+            ));
+        }
     }
     Ok(Layout {
         efi: if uefi { Some(partitions[0].clone()) } else { None },
@@ -533,6 +565,10 @@ impl Drop for MountGuard {
     fn drop(&mut self) {
         for mount in ["run", "sys", "proc", "dev", "boot/efi", ""] {
             let path = if mount.is_empty() { TARGET.to_string() } else { format!("{TARGET}/{mount}") };
+            // Legacy installs have no /boot/efi; skip paths that do not exist.
+            if !Path::new(&path).exists() {
+                continue;
+            }
             let _ = Command::new("umount").args(["-R", &path]).status();
         }
     }
@@ -860,6 +896,10 @@ echo 'Installed the BIOS bootloader on {disk}.'
     };
     let post = format!(r###"#!/bin/bash
 set -euo pipefail
+# The chroot inherits the live session LANG, but the target locale files are
+# not ready here. LC_ALL=C keeps grub and perl from printing locale warnings.
+export LC_ALL=C
+export LANG=C
 update-initramfs -u -k all
 {bootloader}
 if command -v os-prober >/dev/null 2>&1; then
