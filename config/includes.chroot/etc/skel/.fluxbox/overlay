@@ -1,0 +1,8 @@
+# AetherOS Fluxbox overlay: fonts for the AetherM3 style.
+window.font: Inter-9:bold
+menu.frame.font: Inter-10
+menu.title.font: Inter-10:bold
+toolbar.clock.font: Inter-9:bold
+toolbar.workspace.font: Inter-9
+toolbar.iconbar.focused.font: Inter-9:bold
+toolbar.iconbar.unfocused.font: Inter-9

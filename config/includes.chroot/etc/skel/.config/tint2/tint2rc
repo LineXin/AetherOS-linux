@@ -1,0 +1,151 @@
+# AetherOS tint2 panel — AetherM3 (Material 3) flat colours.
+# Background 1: panel
+rounded = 12
+border_width = 1
+border_sides = TBLR
+background_color = #171d23 95
+border_color = #222a31 100
+background_color_hover = #222a31 100
+border_color_hover = #3a454e 100
+background_color_pressed = #e96f4b 100
+border_color_pressed = #e96f4b 100
+
+# Background 2: task
+rounded = 12
+border_width = 0
+border_sides = TBLR
+background_color = #171d23 0
+border_color = #171d23 0
+background_color_hover = #222a31 100
+border_color_hover = #222a31 100
+background_color_pressed = #2a333b 100
+border_color_pressed = #3a454e 100
+
+# Background 3: active task
+rounded = 12
+border_width = 0
+border_sides = TBLR
+background_color = #222a31 100
+border_color = #e96f4b 100
+background_color_hover = #2a333b 100
+border_color_hover = #e96f4b 100
+background_color_pressed = #e96f4b 100
+border_color_pressed = #e96f4b 100
+
+# Background 4: urgent task
+rounded = 12
+border_width = 0
+border_sides = TBLR
+background_color = #93000a 100
+border_color = #ffb4ab 100
+background_color_hover = #93000a 100
+border_color_hover = #ffb4ab 100
+background_color_pressed = #93000a 100
+border_color_pressed = #ffb4ab 100
+
+# Background 5: tooltip
+rounded = 10
+border_width = 1
+border_sides = TBLR
+background_color = #1b2228 100
+border_color = #3a454e 100
+background_color_hover = #1b2228 100
+border_color_hover = #3a454e 100
+background_color_pressed = #1b2228 100
+border_color_pressed = #3a454e 100
+
+# Background 6/7: desktop name (unused, kept for compatibility)
+rounded = 10
+border_width = 0
+border_sides = TBLR
+background_color = #171d23 100
+border_color = #222a31 100
+background_color_hover = #222a31 100
+border_color_hover = #3a454e 100
+background_color_pressed = #e96f4b 100
+border_color_pressed = #e96f4b 100
+background_color = #e96f4b 100
+border_color = #e96f4b 100
+background_color_hover = #f17850 100
+border_color_hover = #f17850 100
+background_color_pressed = #e96f4b 100
+border_color_pressed = #e96f4b 100
+
+# Panel
+panel_items = TSC
+panel_size = 100% 34
+panel_margin = 0 0
+panel_padding = 6 2 6
+panel_background_id = 1
+wm_menu = 1
+panel_dock = 0
+panel_position = bottom center horizontal
+panel_layer = normal
+panel_monitor = all
+panel_shrink = 0
+autohide = 0
+strut_policy = follow_size
+panel_window_name = tint2
+disable_transparency = 0
+mouse_effects = 1
+font_shadow = 0
+mouse_hover_icon_asb = 100 0 10
+mouse_pressed_icon_asb = 100 0 0
+
+# Taskbar
+taskbar_mode = single_desktop
+taskbar_hide_if_empty = 0
+taskbar_padding = 0 0 2
+taskbar_background_id = 0
+taskbar_active_background_id = 0
+taskbar_name = 0
+taskbar_distribute_size = 1
+task_align = center
+
+# Task
+task_text = 1
+task_icon = 1
+task_centered = 1
+task_maximum_size = 200 34
+task_padding = 8 4
+task_font = Inter 9
+task_tooltip = 1
+task_font_color = #f3eee9 100
+task_icon_asb = 100 0 0
+task_background_id = 2
+task_active_background_id = 3
+task_urgent_background_id = 4
+task_iconified_background_id = 2
+mouse_left = toggle_iconify
+mouse_middle = none
+mouse_right = close
+mouse_scroll_up = prev_task
+mouse_scroll_down = next_task
+
+# System tray
+systray_padding = 0 0 2
+systray_background_id = 0
+systray_sort = ascending
+systray_icon_size = 20
+systray_icon_asb = 100 0 0
+systray_monitor = 1
+
+# Clock
+time1_format = %H:%M
+time2_format = %A %d %B
+time1_font = Inter bold 9
+time2_font = Inter 8
+clock_font_color = #b6bec5 100
+clock_padding = 4 0
+clock_background_id = 0
+clock_tooltip = %A %d %B
+clock_lclick_command = 
+clock_rclick_command = 
+
+# Tooltip
+tooltip_show_timeout = 0.5
+tooltip_hide_timeout = 0.1
+tooltip_padding = 4 4
+tooltip_background_id = 5
+tooltip_font_color = #f3eee9 100
+tooltip_font = Inter 9

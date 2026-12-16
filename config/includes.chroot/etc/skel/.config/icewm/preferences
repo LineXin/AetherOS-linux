@@ -1,0 +1,16 @@
+# AetherOS IceWM defaults (AetherM3 theme).
+IconThemes="Papirus-Dark"
+TitleFontNameXft="Inter:bold:size=10"
+MenuFontNameXft="Inter:size=10"
+TaskBarFontNameXft="Inter:size=9"
+NormalFontNameXft="Inter:size=10"
+ToolTipFontNameXft="Inter:size=9"
+TaskBarAtTop=0
+TaskBarDoubleHeight=0
+TaskBarShowClock=1
+TaskBarShowWorkspaces=1
+TaskBarShowTray=1
+TaskBarShowStartMenu=1
+TaskBarShowWindowListMenu=1
+WorkspaceNames="1","2","3","4"
+DesktopBackgroundScaled=1

@@ -1,0 +1,4 @@
+# AetherOS Openbox environment
+GTK_THEME=AetherM3
+GTK_CSD=0
+QT_QPA_PLATFORMTHEME=

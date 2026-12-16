@@ -1,0 +1,6 @@
+#!/bin/sh
+# AetherOS Openbox session startup.
+[ -x /usr/bin/feh ] && feh --bg-fill /usr/share/backgrounds/aetheros-wallpaper-mountain.svg &
+[ -x /usr/bin/tint2 ] && tint2 &
+[ -x /usr/bin/nm-applet ] && nm-applet &
+[ -x /usr/bin/blueman-applet ] && blueman-applet &

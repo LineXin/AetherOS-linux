@@ -1,0 +1,5 @@
+#!/bin/sh
+# AetherOS IceWM session startup.
+[ -x /usr/bin/nm-applet ] && nm-applet &
+[ -x /usr/bin/blueman-applet ] && blueman-applet &
+exit 0

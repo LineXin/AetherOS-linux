@@ -1,0 +1,10 @@
+[begin] (AetherOS)
+  [exec] (Firefox) {firefox-esr}
+  [exec] (Files) {pcmanfm}
+  [exec] (Terminal) {kitty}
+  [exec] (Run) {rofi -show drun}
+  [separator]
+  [command] (Reload config) {Reconfigure}
+  [restart] (Restart Fluxbox)
+  [exit] (Log out)
+[end]

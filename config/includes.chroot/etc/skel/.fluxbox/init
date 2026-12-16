@@ -1,0 +1,14 @@
+session.menuFile:	~/.fluxbox/menu
+session.keyFile:	~/.fluxbox/keys
+session.styleFile:	/usr/share/fluxbox/styles/AetherM3
+session.styleOverlay:	~/.fluxbox/overlay
+session.configVersion:	13
+session.screen0.toolbar.widthPercent: 100
+session.screen0.toolbar.placement: bottom center
+session.screen0.toolbar.autoHide: false
+session.screen0.toolbar.visible: true
+session.screen0.strftimeFormat: %H:%M
+session.screen0.toolbar.tools: workspacename, prevworkspace, nextworkspace, iconbar, systemtray, clock
+session.screen0.workspaces: 4
+session.screen0.workspaceNames: 1,2,3,4
+session.screen0.rootCommand: feh --bg-fill /usr/share/backgrounds/aetheros-wallpaper-mountain.svg
