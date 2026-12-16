@@ -266,7 +266,7 @@ fn validate_identity(config: &InstallConfig) -> Result<(), String> {
         return Err("Hostname must contain lowercase letters, digits and hyphens.".into());
     }
 
-    if !["XFCE", "GNOME", "i3"].contains(&config.desktop.as_str()) {
+    if !SUPPORTED_DESKTOPS.contains(&config.desktop.as_str()) {
         return Err("Unsupported desktop selection.".into());
     }
     if !supported_locale(&config.locale) {
@@ -574,11 +574,44 @@ impl Drop for MountGuard {
     }
 }
 
+// AetherOS 2.1.0 desktop editions. The names are the canonical values that the
+// CLI, the GUI and the desktop manifests in /etc/aetheros/desktops use.
+const SUPPORTED_DESKTOPS: [&str; 9] = [
+    "XFCE",
+    "GNOME",
+    "i3",
+    "ICEWM",
+    "MATE",
+    "CINNAMON",
+    "LXQT",
+    "OPENBOX",
+    "FLUXBOX",
+];
+
+// The live ISO ships a package manifest for every desktop in
+// /etc/aetheros/desktops/<name>.txt, so an online install puts the desktop that
+// the user selected in the installer on the target disk. Older ISOs only carry
+// the manifest of their own edition; fall back to it.
+fn desktop_manifest(desktop: &str) -> String {
+    let per_desktop = format!("/etc/aetheros/desktops/{}.txt", desktop.to_ascii_lowercase());
+    if Path::new(&per_desktop).is_file() {
+        per_desktop
+    } else {
+        "/etc/aetheros/desktop-packages.txt".to_string()
+    }
+}
+
 fn check_offline_source(desktop: &str) -> Result<(), String> {
     let executable = match desktop {
         "XFCE" => "/usr/bin/xfce4-session",
         "GNOME" => "/usr/bin/gnome-session",
         "i3" => "/usr/bin/i3",
+        "ICEWM" => "/usr/bin/icewm-session",
+        "MATE" => "/usr/bin/mate-session",
+        "CINNAMON" => "/usr/bin/cinnamon-session",
+        "LXQT" => "/usr/bin/startlxqt",
+        "OPENBOX" => "/usr/bin/openbox-session",
+        "FLUXBOX" => "/usr/bin/startfluxbox",
         _ => return Err("Unsupported desktop environment.".into()),
     };
     if !Path::new(executable).is_file() {
@@ -622,6 +655,11 @@ fn install_aetheros_assets() -> Result<(), String> {
         "/usr/lib/os-release",
         "/usr/share/aetheros",
         "/usr/share/backgrounds",
+        // AetherM3 (Material 3) themes for the desktop editions.
+        "/usr/share/themes/AetherM3",
+        "/usr/share/icewm/themes/AetherM3",
+        "/usr/share/fluxbox/styles/AetherM3",
+        "/usr/share/lxqt/palettes/AetherM3",
         "/usr/share/pixmaps",
         "/usr/share/icons/hicolor",
         "/usr/share/plymouth",
@@ -790,8 +828,8 @@ else
   echo 'AetherOS package manifest is missing from the live ISO.' >&2
   exit 1
 fi
-if [ -f /etc/aetheros/desktop-packages.txt ]; then
-  if ! xargs -r apt-get install -y < /etc/aetheros/desktop-packages.txt; then
+if [ -f {desktop_manifest} ]; then
+  if ! xargs -r apt-get install -y < {desktop_manifest}; then
     echo 'Retrying the configuration of the desktop packages...' >&2
     dpkg --force-confdef --force-confold --configure -a >&2 || true
   fi
@@ -805,7 +843,7 @@ else
   exit 1
 fi
 rm -f /usr/sbin/policy-rc.d
-rm -f /etc/apt/apt.conf.d/90aetheros-conffiles"#, kernel=kernel_package(), grub=if layout.efi.is_some() { grub_efi_package() } else { grub_bios_package() })
+rm -f /etc/apt/apt.conf.d/90aetheros-conffiles"#, kernel=kernel_package(), grub=if layout.efi.is_some() { grub_efi_package() } else { grub_bios_package() }, desktop_manifest=desktop_manifest(&config.desktop))
         } else {
             String::from("# Offline mode: reuse the packages already present in the live ISO.")
         },
