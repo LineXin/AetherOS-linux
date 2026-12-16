@@ -1,0 +1,26 @@
+name: Apply pending installer patch
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    name: Apply temporary patch to main and clean up
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Apply patch, commit and push
+        run: |
+          set -euo pipefail
+          git apply --verbose aether-installer-main.patch
+          git rm -q aether-installer-main.patch .github/workflows/apply-main-patch.yml
+          git add aether-installer/src/main.rs
+          git -c user.name="AetherOS Bot" -c user.email="aetheros-bot@users.noreply.github.com" commit -m "Installer GUI: desktop choice cards for all nine editions and phone-sized layout"
+          git push origin HEAD:main
