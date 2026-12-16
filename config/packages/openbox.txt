@@ -1,0 +1,18 @@
+# AetherOS 2.1.0 — Openbox edition.
+# Minimal window manager with tint2 panel and the AetherM3 (Material 3) theme.
+openbox
+tint2
+pcmanfm
+rofi
+feh
+obconf
+lightdm
+lightdm-gtk-greeter
+network-manager-gnome
+pavucontrol
+xserver-xorg
+xinit
+x11-xserver-utils
+xdg-user-dirs
+xdg-utils
+adwaita-icon-theme

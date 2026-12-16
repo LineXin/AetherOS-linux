@@ -1,0 +1,24 @@
+# AetherOS 2.1.0 — LXQt edition.
+# Lightweight Qt desktop with the AetherM3 palette (Material 3).
+lxqt-core
+lxqt-panel
+lxqt-session
+lxqt-runner
+lxqt-config
+lxqt-policykit
+lxqt-about
+lxqt-openssh-askpass
+pcmanfm-qt
+qterminal
+lxqt-themes
+qt6ct
+lightdm
+lightdm-gtk-greeter
+network-manager-gnome
+pavucontrol
+xserver-xorg
+xinit
+x11-xserver-utils
+xdg-user-dirs
+xdg-utils
+adwaita-icon-theme

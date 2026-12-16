@@ -1,0 +1,262 @@
+/*
+ * AetherM3 - AetherOS Material 3 / Material You theme for GTK 3 desktops.
+ *
+ * The theme reuses GTK's built-in Adwaita dark stylesheet as a complete base
+ * and overrides the surfaces, shapes and accents. It uses only flat colours
+ * and rounded corners: no blur, no transparency and no shadows, so it stays
+ * fast on weak ARM devices.
+ */
+@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");
+
+@define-color theme_bg_color #11161b;
+@define-color theme_fg_color #f3eee9;
+@define-color theme_base_color #171d23;
+@define-color theme_text_color #f3eee9;
+@define-color theme_selected_bg_color #e96f4b;
+@define-color theme_selected_fg_color #2a130b;
+@define-color theme_unfocused_bg_color #11161b;
+@define-color theme_unfocused_fg_color #b6bec5;
+@define-color borders #3a454e;
+@define-color aether_bg #11161b;
+@define-color aether_surface #171d23;
+@define-color aether_container #222a31;
+@define-color aether_container_high #2a333b;
+@define-color aether_outline #3a454e;
+@define-color aether_on_surface #f3eee9;
+@define-color aether_muted #b6bec5;
+@define-color aether_primary #e96f4b;
+@define-color aether_on_primary #2a130b;
+@define-color aether_secondary_container #4a2f47;
+@define-color aether_error #ffb4ab;
+
+window,
+.background,
+dialog,
+messagedialog {
+  background-color: @aether_bg;
+  color: @aether_on_surface;
+}
+
+headerbar,
+.titlebar,
+.header-bar,
+.titlebar:backdrop {
+  background-image: none;
+  background-color: @aether_surface;
+  color: @aether_on_surface;
+  border-bottom: 1px solid @aether_outline;
+  box-shadow: none;
+  min-height: 38px;
+  border-radius: 0;
+}
+
+headerbar .title,
+headerbar .subtitle {
+  color: @aether_on_surface;
+}
+
+button,
+.button,
+headerbar button {
+  background-image: none;
+  background-color: @aether_container_high;
+  color: @aether_on_surface;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  box-shadow: none;
+  text-shadow: none;
+  padding: 5px 14px;
+}
+
+button:hover,
+.button:hover {
+  background-color: #35414a;
+}
+
+button:active,
+button:checked,
+.button:active {
+  background-color: @aether_primary;
+  color: @aether_on_primary;
+}
+
+button.suggested-action,
+button.suggested-action:hover {
+  background-color: @aether_primary;
+  color: @aether_on_primary;
+}
+
+button.destructive-action {
+  background-color: #93000a;
+  color: #ffdad6;
+}
+
+button:disabled,
+.button:disabled {
+  background-color: @aether_container;
+  color: #78838d;
+}
+
+entry,
+spinbutton,
+.search-bar,
+combobox entry {
+  background-image: none;
+  background-color: @aether_surface;
+  color: @aether_on_surface;
+  border: 1px solid @aether_outline;
+  border-radius: 12px;
+  box-shadow: none;
+  caret-color: @aether_primary;
+}
+
+entry:focus,
+spinbutton:focus {
+  border-color: @aether_primary;
+}
+
+combobox button {
+  border-radius: 12px;
+}
+
+menu,
+.menu,
+.context-menu,
+popover,
+popover.background {
+  background-color: #1b2228;
+  color: @aether_on_surface;
+  border: 1px solid @aether_outline;
+  border-radius: 12px;
+  box-shadow: none;
+  padding: 4px;
+}
+
+menuitem,
+popover modelbutton {
+  border-radius: 8px;
+  padding: 5px 10px;
+}
+
+menuitem:hover,
+popover modelbutton:hover {
+  background-color: alpha(@aether_primary, 0.22);
+  color: #ffd9cc;
+}
+
+*:selected,
+selection,
+treeview.view:selected,
+list row:selected {
+  background-color: @aether_primary;
+  color: @aether_on_primary;
+}
+
+notebook header,
+notebook tab {
+  background-color: @aether_surface;
+  border: none;
+  box-shadow: none;
+}
+
+notebook tab:checked {
+  background-color: @aether_container;
+  color: #ffd9cc;
+  border-radius: 10px 10px 0 0;
+}
+
+check,
+radio,
+checkbutton check,
+radiobutton radio {
+  background-image: none;
+  background-color: @aether_surface;
+  border: 1px solid #697680;
+  box-shadow: none;
+}
+
+check:checked,
+radio:checked {
+  background-color: @aether_primary;
+  border-color: @aether_primary;
+  color: @aether_on_primary;
+}
+
+switch {
+  background-image: none;
+  background-color: @aether_container_high;
+  border: 1px solid @aether_outline;
+  border-radius: 999px;
+  box-shadow: none;
+}
+
+switch:checked {
+  background-color: @aether_primary;
+  border-color: @aether_primary;
+}
+
+switch slider {
+  background-image: none;
+  background-color: @aether_on_surface;
+  border: none;
+  border-radius: 999px;
+  box-shadow: none;
+}
+
+scrollbar {
+  background-color: transparent;
+  border: none;
+}
+
+scrollbar slider {
+  background-color: @aether_outline;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  min-width: 6px;
+  min-height: 6px;
+}
+
+scrollbar slider:hover {
+  background-color: #59656f;
+}
+
+tooltip,
+tooltip.background {
+  background-color: #1b2228;
+  color: @aether_on_surface;
+  border: 1px solid @aether_outline;
+  border-radius: 8px;
+  box-shadow: none;
+}
+
+card,
+.surface-card,
+.view,
+list,
+treeview.view {
+  background-color: @aether_surface;
+  color: @aether_on_surface;
+  border-radius: 14px;
+}
+
+separator {
+  background-color: @aether_outline;
+  min-width: 1px;
+  min-height: 1px;
+}
+
+progressbar progress {
+  background-image: none;
+  background-color: @aether_primary;
+  border-radius: 999px;
+}
+
+progressbar trough {
+  background-color: @aether_container_high;
+  border-radius: 999px;
+}
+
+levelbar block.filled {
+  background-color: @aether_primary;
+  border-radius: 999px;
+}

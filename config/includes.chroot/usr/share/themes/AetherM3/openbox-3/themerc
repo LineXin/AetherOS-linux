@@ -1,0 +1,53 @@
+# AetherM3 - flat Material 3 window decorations for Openbox.
+# Soft dark surfaces, one orange accent, no gradients or fancy effects.
+border.width: 1
+border.color: #222a31
+padding.width: 6
+padding.height: 6
+window.handle.width: 6
+window.client.padding.width: 0
+window.client.padding.height: 0
+window.active.border.color: #222a31
+window.inactive.border.color: #222a31
+window.active.title.bg: solid flat
+window.active.title.bg.color: #222a31
+window.active.label.bg: parentrelative
+window.active.label.text.color: #f3eee9
+window.active.label.text.font: Inter Bold 10
+window.active.button.bg: parentrelative
+window.active.button.hover.bg: flat solid
+window.active.button.hover.bg.color: #e96f4b
+window.active.button.pressed.bg: flat solid
+window.active.button.pressed.bg.color: #e96f4b
+window.active.button.unpressed.image.color: #f3eee9
+window.active.button.hover.image.color: #2a130b
+window.active.button.pressed.image.color: #2a130b
+window.inactive.title.bg: solid flat
+window.inactive.title.bg.color: #171d23
+window.inactive.label.bg: parentrelative
+window.inactive.label.text.color: #8f9aa3
+window.inactive.label.text.font: Inter 10
+window.inactive.button.bg: parentrelative
+window.inactive.button.hover.bg: flat solid
+window.inactive.button.hover.bg.color: #2a333b
+window.inactive.button.pressed.bg: flat solid
+window.inactive.button.pressed.bg.color: #2a333b
+window.inactive.button.unpressed.image.color: #8f9aa3
+window.inactive.button.hover.image.color: #f3eee9
+window.inactive.button.pressed.image.color: #f3eee9
+menu.title.bg: solid flat
+menu.title.bg.color: #1b2228
+menu.title.text.color: #ffd9cc
+menu.title.text.font: Inter Bold 10
+menu.items.bg: solid flat
+menu.items.bg.color: #1b2228
+menu.items.text.color: #f3eee9
+menu.items.active.bg: solid flat
+menu.items.active.bg.color: #e96f4b
+menu.items.active.text.color: #2a130b
+menu.separator.color: #3a454e
+menu.border.color: #3a454e
+menu.border.width: 1
+osd.bg: solid flat
+osd.bg.color: #1b2228
+osd.label.text.color: #f3eee9

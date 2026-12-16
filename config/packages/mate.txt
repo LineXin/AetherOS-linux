@@ -1,0 +1,16 @@
+# AetherOS 2.1.0 — MATE edition.
+# Classic desktop with the AetherM3 GTK theme (Material 3).
+mate-desktop-environment-core
+mate-terminal
+mate-applets
+mate-themes
+lightdm
+lightdm-gtk-greeter
+network-manager-gnome
+pavucontrol
+xserver-xorg
+xinit
+x11-xserver-utils
+xdg-user-dirs
+xdg-utils
+adwaita-icon-theme

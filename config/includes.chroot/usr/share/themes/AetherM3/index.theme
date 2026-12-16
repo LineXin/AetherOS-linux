@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=AetherM3
+Comment=AetherOS Material 3 theme (lightweight, flat, no blur)
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=AetherM3
+MetacityTheme=BlackMATE
+IconTheme=Papirus-Dark
+CursorTheme=Adwaita
+CursorSize=24
+ButtonLayout=menu:minimize,maximize,close

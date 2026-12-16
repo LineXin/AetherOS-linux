@@ -1,0 +1,18 @@
+# AetherOS 2.1.0 — Cinnamon edition.
+# Modern desktop with the AetherM3 GTK and shell theme (Material 3).
+cinnamon
+cinnamon-desktop-environment
+cinnamon-session
+mate-themes
+nemo
+gnome-terminal
+lightdm
+lightdm-gtk-greeter
+network-manager-gnome
+pavucontrol
+xserver-xorg
+xinit
+x11-xserver-utils
+xdg-user-dirs
+xdg-utils
+adwaita-icon-theme

@@ -1,0 +1,42 @@
+
+/* AetherOS Material 3 overrides (flat, no blur) */
+.panel-top, .panel-bottom, .panel-left, .panel-right {
+  background-color: #171d23;
+  color: #f3eee9; }
+.panel-top { box-shadow: inset 0 -1px #222a31; }
+.panel-bottom { box-shadow: inset 0 1px #222a31; }
+.panel-left { box-shadow: inset -1px 0 #222a31; }
+.panel-right { box-shadow: inset 1px 0 #222a31; }
+#panel:highlight { background-color: #222a31; }
+.popup-menu-content {
+  background-color: #1b2228;
+  border: 1px solid #3a454e;
+  border-radius: 16px;
+  box-shadow: none; }
+.popup-menu-item { border-radius: 10px; color: #f3eee9; }
+.popup-menu-item:active { background-color: #e96f4b; color: #2a130b; }
+.popup-menu-item:insensitive { color: #78838d; }
+#menu-search-entry, .run-dialog-entry, .expo-workspaces-name-entry {
+  min-height: 26px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  border: 1px solid #3a454e;
+  background-color: #11161b;
+  color: #f3eee9;
+  selection-background-color: #e96f4b;
+  selected-color: #2a130b; }
+.menu-favorites-box {
+  background-color: #222a31;
+  border: 1px solid #2a333b;
+  border-radius: 12px; }
+.menu-category-button, .menu-application-button { border-radius: 10px; color: #f3eee9; }
+.menu-category-button-selected, .menu-application-button-selected {
+  background-color: #e96f4b;
+  color: #2a130b; }
+.menu-category-button-greyed { color: #78838d; }
+.notification-icon-button, .notification-button, .keyboard-key, .sound-player StButton {
+  border-radius: 999px;
+  background-color: #2a333b;
+  color: #f3eee9; }
+.notification-icon-button:hover, .notification-button:hover, .keyboard-key:hover, .sound-player StButton:hover {
+  background-color: #35414a; }

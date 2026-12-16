@@ -1,0 +1,14 @@
+# AetherOS 2.1.0 — IceWM edition.
+# Lightweight X11 desktop with the AetherM3 (Material 3) theme.
+icewm
+pcmanfm
+lightdm
+lightdm-gtk-greeter
+network-manager-gnome
+pavucontrol
+xserver-xorg
+xinit
+x11-xserver-utils
+xdg-user-dirs
+xdg-utils
+adwaita-icon-theme

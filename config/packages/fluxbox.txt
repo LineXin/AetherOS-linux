@@ -1,0 +1,16 @@
+# AetherOS 2.1.0 — Fluxbox edition.
+# Very light window manager with the AetherM3 (Material 3) theme.
+fluxbox
+feh
+pcmanfm
+rofi
+lightdm
+lightdm-gtk-greeter
+network-manager-gnome
+pavucontrol
+xserver-xorg
+xinit
+x11-xserver-utils
+xdg-user-dirs
+xdg-utils
+adwaita-icon-theme

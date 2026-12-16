@@ -1,0 +1,20 @@
+#!/bin/sh
+# Build the Cinnamon shell theme from the packaged default theme plus the
+# AetherOS Material 3 overrides, so no binary assets need to live in the repo.
+set -eu
+SRC=/usr/share/cinnamon/theme
+OVERRIDES=/usr/share/aetheros/desktops/cinnamon-overrides.css
+DST=/usr/share/themes/AetherM3/cinnamon
+if [ -d "$SRC" ] && [ -f "$OVERRIDES" ] && [ -f "$SRC/cinnamon.css" ]; then
+  mkdir -p "$DST"
+  cp -f "$SRC"/* "$DST"/
+  cat "$OVERRIDES" >> "$DST/cinnamon.css"
+  echo "AetherOS: built the Cinnamon AetherM3 shell theme."
+fi
+# Git does not always keep the executable bit for these session scripts.
+for script in \
+  /etc/skel/.config/icewm/startup \
+  /etc/skel/.config/openbox/autostart \
+  /etc/skel/.fluxbox/startup; do
+  [ -f "$script" ] && chmod 0755 "$script"
+done
