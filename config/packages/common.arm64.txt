@@ -18,6 +18,8 @@ e2fsprogs
 btrfs-progs
 ntfs-3g
 exfatprogs
+# Phone ports often use an f2fs root filesystem.
+f2fs-tools
 parted
 gdisk
 gparted

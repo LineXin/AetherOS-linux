@@ -4,14 +4,14 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="$ROOT/output"
 WORK="$ROOT/work-repack"
-VERSION="2.0.0"
+VERSION="2.1.0"
 
 DE="${1:-${AETHEROS_DE:-xfce}}"
 DE="$(printf '%s' "$DE" | tr '[:upper:]' '[:lower:]')"
 case "$DE" in
-  xfce|gnome|i3) ;;
+  xfce|gnome|i3|icewm|mate|cinnamon|lxqt|openbox|fluxbox) ;;
   *)
-    echo "ERROR: Unsupported desktop environment '$DE'. Choose 'xfce', 'gnome', or 'i3'." >&2
+    echo "ERROR: Unsupported desktop environment '$DE'. Choose 'xfce', 'gnome', 'i3', 'icewm', 'mate', 'cinnamon', 'lxqt', 'openbox' or 'fluxbox'." >&2
     exit 2
     ;;
 esac
@@ -126,6 +126,16 @@ grep -vE '^(live-|calamares|gparted|testdisk|debootstrap|arch-install-scripts|sq
   "$COMMON_LIST" | grep -vE '^[[:space:]]*(#|$)' | $SUDO tee "$WORK/squashfs-root/etc/aetheros/packages-base.txt" >/dev/null
 grep -vE '^[[:space:]]*(#|$)' "$ROOT/config/packages/${DE}.txt" \
   | $SUDO tee "$WORK/squashfs-root/etc/aetheros/desktop-packages.txt" >/dev/null
+# Ship every desktop manifest for online installs with a different desktop.
+$SUDO mkdir -p "$WORK/squashfs-root/etc/aetheros/desktops"
+for manifest in "$ROOT"/config/packages/*.txt; do
+  name="$(basename "$manifest" .txt)"
+  case "$name" in
+    common|common.*|aetherhub) continue ;;
+  esac
+  grep -vE '^[[:space:]]*(#|$)' "$manifest" \
+    | $SUDO tee "$WORK/squashfs-root/etc/aetheros/desktops/${name}.txt" >/dev/null
+done
 
 # Install any newly added packages not yet present in the base squashfs
 PKGS_TO_INSTALL=""
@@ -159,7 +169,8 @@ echo "Running AetherOS hooks..."
 for hook in \
   "$ROOT/config/hooks/live/0100-aetheros-branding.hook.chroot" \
   "$ROOT/config/hooks/live/0200-aetheros-defaults.hook.chroot" \
-  "$ROOT/config/hooks/live/0300-aetheros-trim.hook.chroot"; do
+  "$ROOT/config/hooks/live/0300-aetheros-trim.hook.chroot" \
+  "$ROOT/config/hooks/live/0500-aetheros-desktop-themes.hook.chroot"; do
   [ -f "$hook" ] || continue
   hook_name="$(basename "$hook")"
   echo "  -> $hook_name"

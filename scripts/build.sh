@@ -4,14 +4,14 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="$ROOT/output"
 BUILD_DIR="$ROOT/build-lb"
-VERSION="2.0.0"
+VERSION="2.1.0"
 
 DE="${1:-${AETHEROS_DE:-xfce}}"
 DE="$(printf '%s' "$DE" | tr '[:upper:]' '[:lower:]')"
 case "$DE" in
-  xfce|gnome|i3) ;;
+  xfce|gnome|i3|icewm|mate|cinnamon|lxqt|openbox|fluxbox) ;;
   *)
-    echo "ERROR: Unsupported desktop environment '$DE'. Choose 'xfce', 'gnome', or 'i3'." >&2
+    echo "ERROR: Unsupported desktop environment '$DE'. Choose 'xfce', 'gnome', 'i3', 'icewm', 'mate', 'cinnamon', 'lxqt', 'openbox' or 'fluxbox'." >&2
     exit 2
     ;;
 esac
@@ -105,6 +105,17 @@ cp -f "$COMMON_LIST" "$BUILD_DIR/config/package-lists/common.list.chroot"
 cp -f "$ROOT/config/packages/${DE}.txt" "$BUILD_DIR/config/package-lists/desktop.list.chroot"
 grep -vE '^[[:space:]]*(#|$)' "$ROOT/config/packages/${DE}.txt" \
   > "$BUILD_DIR/config/includes.chroot/etc/aetheros/desktop-packages.txt"
+# Ship every desktop manifest so the installer can install the desktop the user
+# picks even when it differs from this ISO edition (online installs).
+mkdir -p "$BUILD_DIR/config/includes.chroot/etc/aetheros/desktops"
+for manifest in "$ROOT"/config/packages/*.txt; do
+  name="$(basename "$manifest" .txt)"
+  case "$name" in
+    common|common.*|aetherhub) continue ;;
+  esac
+  grep -vE '^[[:space:]]*(#|$)' "$manifest" \
+    > "$BUILD_DIR/config/includes.chroot/etc/aetheros/desktops/${name}.txt"
+done
 
 export MKSQUASHFS_OPTIONS="-b 1M -processors $(nproc)"
 
