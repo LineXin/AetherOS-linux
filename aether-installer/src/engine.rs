@@ -282,7 +282,7 @@ fn validate_identity(config: &InstallConfig) -> Result<(), String> {
 }
 
 fn require_root() -> Result<(), String> {
-    if unsafe { libc_getuid() } != 0 {
+    if libc_getuid() != 0 {
         return Err("The installation engine must be run as root through the system authorization dialog.".into());
     }
     Ok(())

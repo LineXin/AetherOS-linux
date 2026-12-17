@@ -483,7 +483,8 @@ fn build_ui(app: &Application) {
     // Small screens (for example ARM phones with a 720x1600 panel) have a narrow
     // logical width. Collapse the step rail and shrink margins so the wizard fits.
     let (screen_width, screen_height) = gtk::gdk::Display::default()
-        .and_then(|display| display.primary_monitor())
+        .and_then(|display| display.monitors().item(0))
+        .and_then(|monitor| monitor.downcast::<gtk::gdk::Monitor>().ok())
         .map(|monitor| {
             let geometry = monitor.geometry();
             (geometry.width(), geometry.height())
