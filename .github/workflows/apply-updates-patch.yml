@@ -1,0 +1,29 @@
+name: Apply updates feature patch
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Apply patch, commit and push
+        run: |
+          set -euo pipefail
+          git apply --whitespace=nowarn updates-feature.patch
+          git rm -q updates-feature.patch .github/workflows/apply-updates-patch.yml
+          git add -A
+          git -c user.name='AetherOS Bot' -c user.email='aetheros-bot@users.noreply.github.com' commit -m 'Add one-step aetheros-update command and AetherHub Updates page'
+          git push origin HEAD:main
+      - name: Check AetherHub compiles
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libgtk-4-dev pkg-config
+          cargo check --manifest-path aetherhub/Cargo.toml --all-targets

@@ -1,0 +1,354 @@
+diff --git a/README.md b/README.md
+index 4e84927..ed97cbf 100644
+--- a/README.md
++++ b/README.md
+@@ -11,7 +11,7 @@ A Debian-based Linux distribution featuring a custom system identity, **XFCE**,
+ - **AetherHub (GTK4)** — Native Rust/GTK4 settings and system control center (`aetherhub`) included in the GNOME edition.
+ - **Aether Installer** — Native Rust + GTK4 installer with a Material 3 Expressive interface, Clean Install, Dual Boot, and Manual partitioning modes.
+ - **Laptop Hardware Support** — Built-in Intel/Realtek/Atheros/Broadcom Wi-Fi & Bluetooth firmware, Intel SOF/SST audio, and power management tools.
+-- **Automated CI Releases** — GitHub Actions builds AMD64 and ARM64 Live ISOs for XFCE, GNOME, and i3, publishes direct `.iso` files (splitting into `.part-*` only when an image exceeds 1,900 MiB), and generates `SHA256SUMS`.
++- **Automated CI Releases** — GitHub Actions builds AMD64 and ARM64 Live ISOs for XFCE, GNOME, i3, IceWM, MATE, Cinnamon, LXQt, Openbox and Fluxbox, publishes direct `.iso` files (splitting into `.part-*` only when an image exceeds 1,900 MiB), and generates `SHA256SUMS`.
+ 
+ ---
+ 
+@@ -22,8 +22,8 @@ A Debian-based Linux distribution featuring a custom system identity, **XFCE**,
+ | `aetherhub/` | Native GTK4/Rust settings center (`aetherhub` v0.4.0, GNOME edition) |
+ | `config/includes.chroot/` | Files overlaid onto the live root filesystem (`/etc`, `/usr/share/aetheros`, `/usr/local/bin`, etc.) |
+ | `config/hooks/live/` | Chroot hooks executed during ISO build (`0100-aetheros-branding`, `0200-aetheros-defaults`, `0300-aetheros-trim`) |
+-| `config/packages/` | Package lists for `common` (amd64), `common.arm64`, `xfce`, `gnome`, `i3`, and `aetherhub` |
+-| `scripts/build.sh` | Builds `aetherhub` (for GNOME), runs `live-build` (`lb config` / `lb build`) for `xfce`, `gnome`, or `i3` on `amd64` or `arm64`, and outputs `.iso` (or splits if >= 1,900 MiB) |
++| `config/packages/` | Package lists for `common` (amd64), `common.arm64`, `xfce`, `gnome`, `i3`, `icewm`, `mate`, `cinnamon`, `lxqt`, `openbox`, `fluxbox` and `aetherhub` |
++| `scripts/build.sh` | Builds `aetherhub` (for GNOME), runs `live-build` (`lb config` / `lb build`) for `xfce`, `gnome`, `i3`, `icewm`, `mate`, `cinnamon`, `lxqt`, `openbox` or `fluxbox` on `amd64` or `arm64`, and outputs `.iso` (or splits if >= 1,900 MiB) |
+ | `scripts/repack-latest.sh` | Fast-repacks the latest release ISO with updated `includes.chroot`, packages, and hooks |
+ | `scripts/prepare-live-build.sh` | Sets executable permissions (`0755`) on chroot/binary hooks and `/usr/local` binaries |
+ | `scripts/join-release-iso.sh` | Reconstructs a full `.iso` from split `.iso.part-*` files when present |
+@@ -33,7 +33,7 @@ A Debian-based Linux distribution featuring a custom system identity, **XFCE**,
+ 
+ ## Downloading a Release ISO
+ 
+-1. Download `AetherOS-2.0.0-<ARCH>-<EDITION>.iso` (`ARCH` is `amd64` or `arm64`; `EDITION` is `XFCE`, `GNOME`, or `i3`) and `SHA256SUMS` from the [Releases](../../releases) page.
++1. Download `AetherOS-2.1.0-<ARCH>-<EDITION>.iso` (`ARCH` is `amd64` or `arm64`; `EDITION` is `XFCE`, `GNOME`, `i3`, `ICEWM`, `MATE`, `CINNAMON`, `LXQT`, `OPENBOX` or `FLUXBOX`) and `SHA256SUMS` from the [Releases](../../releases) page.
+ 2. Verify the checksum:
+ 
+ ```bash
+@@ -64,12 +64,14 @@ bash scripts/build.sh i3
+ AETHEROS_ARCH=arm64 bash scripts/build.sh xfce
+ ```
+ 
+-The resulting `.iso` (or split parts) and `SHA256SUMS` will be written to `output/` as `AetherOS-2.0.0-<ARCH>-<EDITION>.iso`.
++The resulting `.iso` (or split parts) and `SHA256SUMS` will be written to `output/` as `AetherOS-2.1.0-<ARCH>-<EDITION>.iso`.
+ 
+ ---
+ 
+ ## Updating an installed system
+ 
++Run `sudo aetheros-update --yes` to update the whole system (all installed Debian packages) in one command. Use `sudo aetheros-update --check` to only refresh the package lists and list available updates. The same actions are available in **AetherHub → Updates** with the **Check for Updates** and **Update System** buttons.
++
+ Run `aetheros-upgrade` to fetch the latest AetherOS source from the `main` branch and build AetherHub and AetherOS Welcome locally with Cargo. It uses `sudo` only when installing files. Configuration changes are listed separately and are applied only after interactive confirmation; replaced files are saved under `/var/backups/aetheros-upgrade/`.
+ 
+ Use `aetheros-upgrade --apps-only` to update applications without touching configuration, or `aetheros-upgrade --configs-only` to review and apply configuration updates without building applications. The command updates AetherOS-provided files only; it does not upgrade Debian packages or the operating system.
+@@ -78,7 +80,7 @@ Use `aetheros-upgrade --apps-only` to update applications without touching confi
+ 
+ ## CI / Automated Publishing
+ 
+-- **Official Release (`release.yml`)**: Open **Actions** → **Publish Official AetherOS Release**, choose `release_tag`, `release_title`, `editions` (`both`, `all`, `xfce`, `gnome`, `i3`), and `architectures` (`amd64`, `arm64`, or `both`) to publish a full GitHub Release. ARM64 jobs run on native `ubuntu-24.04-arm` runners.
++- **Official Release (`release.yml`)**: Open **Actions** → **Publish Official AetherOS Release**, choose `release_tag`, `release_title`, `editions` (`both`, `all`, `new` or one desktop), and `architectures` (`amd64`, `arm64`, or `both`) to publish a full GitHub Release. ARM64 jobs run on native `ubuntu-24.04-arm` runners.
+ - **Dev / Pre-release (`build-iso.yml`)**: Run manually (choose an edition and architecture) or push a `v*` tag to build and publish a pre-release.
+ - **QEMU + noVNC Test (`test-iso-novnc.yml`)**: Build and boot any edition directly in QEMU over Tailscale + noVNC with an optional virtual disk for testing installation.
+ 
+diff --git a/RELEASE_NOTES.md b/RELEASE_NOTES.md
+index 7cbb8ec..3d2e7af 100644
+--- a/RELEASE_NOTES.md
++++ b/RELEASE_NOTES.md
+@@ -1,3 +1,37 @@
++## AetherOS Linux 2.1.0
++
++This release adds six desktop editions and extends the ARM64 builds. Every edition
++is available for `amd64` and `arm64`.
++
++### New desktop editions
++
++- **IceWM**, **MATE**, **Cinnamon**, **LXQt**, **Openbox** and **Fluxbox** join
++  XFCE, GNOME and i3. Each one has its own package manifest and ISO
++  (`AetherOS-2.1.0-<ARCH>-<EDITION>.iso`).
++- All desktops use the new **AetherM3** look: flat Material 3 surfaces, rounded
++  controls and the AetherOS orange accent. The themes use only solid colours
++  (no blur, transparency or heavy shadows), so they stay fast on weak hardware.
++- The native installer now lists all nine desktops. Online installations use the
++  package manifest of the selected desktop (`/etc/aetheros/desktops/`); offline
++  installations still clone the desktop of the booted ISO.
++- The installer window adapts to small screens (for example ARM phones with a
++  720x1600 panel): it hides the step rail, shrinks the margins and starts at the
++  monitor size.
++
++### System updates
++
++- New `aetheros-update` command updates the whole system in one step
++  (`sudo aetheros-update --yes`; `--check` lists available updates).
++- AetherHub has a new **Updates** page with **Check for Updates** and
++  **Update System** buttons that run the new command.
++
++### ARM64
++
++- The new desktop editions build and run on ARM64 as well, with packages
++  verified for `arm64` (Debian Trixie).
++- The ARM64 live image includes `f2fs-tools` for phone ports that use an f2fs
++  root filesystem.
++
+ ## AetherOS Linux 2.0.0 (Codename: Nova)
+ 
+ A major release focused on a complete native installer redesign, a refined XFCE desktop experience, refreshed boot branding, and expanded ARM64 support.
+diff --git a/aetherhub/src/main.rs b/aetherhub/src/main.rs
+index 1af4ce0..1f06869 100644
+--- a/aetherhub/src/main.rs
++++ b/aetherhub/src/main.rs
+@@ -1,5 +1,6 @@
+ use gtk4::gdk::Display;
+ use gtk4::gio::ApplicationFlags;
++use gtk4::glib;
+ use gtk4::prelude::*;
+ use gtk4::{
+     AlertDialog, Align, Application, ApplicationWindow, Box as GtkBox, Button, CssProvider,
+@@ -9,9 +10,13 @@ use gtk4::{
+ use std::env;
+ use std::fs;
+ use std::process::Command;
++use std::sync::mpsc;
++use std::thread;
++use std::time::Duration;
+ 
+ const APP_ID: &str = "org.aetheros.AetherHub";
+ const HELPER: &str = "/usr/local/sbin/aetheros-tune";
++const UPDATE_BIN: &str = "/usr/local/bin/aetheros-update";
+ const INSTALLER_BIN: &str = "/usr/local/bin/aether-installer";
+ 
+ fn run_cmd(program: &str, args: &[&str]) -> (bool, String) {
+@@ -656,7 +661,85 @@ fn build_ui(app: &Application) {
+     }
+     appearance.append(&card_with(&wp_row));
+ 
+-    // 6. Maintenance
++    // 6. Updates
++    let updates = add_page(&stack, "Updates", "⟳", "System Updates");
++    updates.append(&info_card(
++        "One-step system update",
++        "Refresh the package lists and install all available updates for AetherOS and its Debian packages. The same action is available in a terminal with: sudo aetheros-update --yes",
++    ));
++    let update_status = styled_label("Not checked yet.", Some("secondary"));
++    update_status.set_wrap(true);
++    update_status.set_xalign(0.0);
++    let update_log = styled_label("", Some("mono"));
++    update_log.set_wrap(true);
++    update_log.set_xalign(0.0);
++
++    let update_row = GtkBox::new(Orientation::Horizontal, 10);
++    let check_btn = Button::with_label("Check for Updates");
++    let update_btn = Button::with_label("Update System");
++    update_btn.add_css_class("suggested-action");
++
++    for (btn, check_only) in [(&check_btn, true), (&update_btn, false)] {
++        let win_c = win.clone();
++        let status_c = update_status.clone();
++        let log_c = update_log.clone();
++        let check_c = check_btn.clone();
++        let update_c = update_btn.clone();
++        btn.connect_clicked(move |_| {
++            status_c.set_text(if check_only {
++                "Checking for updates..."
++            } else {
++                "Updating system..."
++            });
++            log_c.set_text("");
++            check_c.set_sensitive(false);
++            update_c.set_sensitive(false);
++            let (tx, rx) = mpsc::channel::<(bool, String)>();
++            thread::spawn(move || {
++                let arg = if check_only { "--check" } else { "--yes" };
++                let _ = tx.send(run_cmd("sudo", &[UPDATE_BIN, arg]));
++            });
++            let status_poll = status_c.clone();
++            let log_poll = log_c.clone();
++            let check_poll = check_c.clone();
++            let update_poll = update_c.clone();
++            glib::timeout_add_local(Duration::from_millis(150), move || {
++                match rx.try_recv() {
++                    Ok((ok, msg)) => {
++                        check_poll.set_sensitive(true);
++                        update_poll.set_sensitive(true);
++                        status_poll.set_text(if ok {
++                            if check_only {
++                                "Update check finished."
++                            } else {
++                                "System updated. Restart if the kernel or drivers changed."
++                            }
++                        } else {
++                            "Update failed. See the details below."
++                        });
++                        log_poll.set_text(&msg);
++                        glib::ControlFlow::Break
++                    }
++                    Err(mpsc::TryRecvError::Empty) => glib::ControlFlow::Continue,
++                    Err(mpsc::TryRecvError::Disconnected) => {
++                        check_poll.set_sensitive(true);
++                        update_poll.set_sensitive(true);
++                        status_poll.set_text("Update failed: no result from helper.");
++                        glib::ControlFlow::Break
++                    }
++                }
++            });
++        });
++    }
++    update_row.append(&check_btn);
++    update_row.append(&update_btn);
++    updates.append(&card_with(&update_row));
++    let update_result = make_card();
++    update_result.append(&update_status);
++    update_result.append(&update_log);
++    updates.append(&update_result);
++
++    // 7. Maintenance
+     let maint = add_page(&stack, "Maintenance", "⚒", "System Maintenance");
+     maint.append(&info_card(
+         "System health & cleanup",
+@@ -683,7 +766,7 @@ fn build_ui(app: &Application) {
+     maint_row.append(&apt_clean_btn);
+     maint.append(&card_with(&maint_row));
+ 
+-    // 7. About
++    // 8. About
+     let about = add_page(&stack, "About", "ⓘ", "About AetherHub");
+     about.append(&info_card(
+         "AetherHub 0.4 (Rust + GTK4)",
+@@ -701,6 +784,7 @@ fn build_ui(app: &Application) {
+             Some("services") => "Services",
+             Some("network") => "Network",
+             Some("appearance") => "Appearance",
++            Some("updates") => "Updates",
+             Some("maintenance") => "Maintenance",
+             Some("about") => "About",
+             _ => "Settings",
+diff --git a/config/hooks/live/0100-aetheros-branding.hook.chroot b/config/hooks/live/0100-aetheros-branding.hook.chroot
+index 7118889..5a8c670 100644
+--- a/config/hooks/live/0100-aetheros-branding.hook.chroot
++++ b/config/hooks/live/0100-aetheros-branding.hook.chroot
+@@ -98,7 +98,7 @@ if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+     gtk-update-icon-cache -f /usr/share/icons/hicolor || true
+ fi
+ 
+-for bin in /usr/local/sbin/aetheros-tune /usr/local/sbin/aetheros-netinstall /usr/local/sbin/aetheros-postinstall /usr/local/bin/aetherhub /usr/local/bin/aetheros-wallpaper /usr/local/bin/aetheros-welcome /usr/local/bin/aether-installer; do
++for bin in /usr/local/sbin/aetheros-tune /usr/local/sbin/aetheros-netinstall /usr/local/sbin/aetheros-postinstall /usr/local/bin/aetherhub /usr/local/bin/aetheros-update /usr/local/bin/aetheros-wallpaper /usr/local/bin/aetheros-welcome /usr/local/bin/aether-installer; do
+     [ -f "$bin" ] && chmod 0755 "$bin"
+ done
+ chown -R root:root /etc/sudoers.d /etc/dconf /etc/gtk-3.0 /etc/gtk-4.0 /etc/gdm3 /etc/xdg /etc/aetheros /usr/local /usr/share/aetheros 2>/dev/null || true
+diff --git a/config/includes.chroot/etc/sudoers.d/aetherhub b/config/includes.chroot/etc/sudoers.d/aetherhub
+index 94ddfec..764fad9 100644
+--- a/config/includes.chroot/etc/sudoers.d/aetherhub
++++ b/config/includes.chroot/etc/sudoers.d/aetherhub
+@@ -1,2 +1,3 @@
+ # AetherHub invokes only the restricted allow-list helper.
+ %sudo ALL=(root) NOPASSWD: /usr/local/sbin/aetheros-tune *
++%sudo ALL=(root) NOPASSWD: /usr/local/bin/aetheros-update --check, /usr/local/bin/aetheros-update --yes
+diff --git a/config/includes.chroot/usr/local/bin/aetheros-update b/config/includes.chroot/usr/local/bin/aetheros-update
+new file mode 100755
+index 0000000..76d2b65
+--- /dev/null
++++ b/config/includes.chroot/usr/local/bin/aetheros-update
+@@ -0,0 +1,74 @@
++#!/usr/bin/env bash
++set -euo pipefail
++
++# aetheros-update: update the AetherOS system (Debian packages) in one command.
++
++CHECK_ONLY=false
++ASSUME_YES=false
++
++usage() {
++  cat <<'EOF'
++Usage: sudo aetheros-update [--check | --yes]
++
++Update the AetherOS system (all installed Debian packages) in one step.
++
++Options:
++  --check   Refresh package lists and show available updates, install nothing
++  --yes, -y Install all available updates without asking
++  -h, --help Show this help
++EOF
++}
++
++fail() {
++  printf 'aetheros-update: %s\n' "$*" >&2
++  exit 1
++}
++
++while (($#)); do
++  case "$1" in
++    --check) CHECK_ONLY=true ;;
++    --yes|-y) ASSUME_YES=true ;;
++    -h|--help) usage; exit 0 ;;
++    *) usage >&2; fail "unknown option: $1" ;;
++  esac
++  shift
++done
++
++if [[ "$CHECK_ONLY" == true && "$ASSUME_YES" == true ]]; then
++  fail "--check and --yes cannot be used together"
++fi
++
++if [[ "${EUID:-$(id -u)}" -ne 0 ]]; then
++  fail "root privileges are required; run with sudo"
++fi
++
++for command_name in apt-get dpkg-query; do
++  command -v "$command_name" >/dev/null 2>&1 || fail "required command not found: $command_name"
++done
++
++export DEBIAN_FRONTEND=noninteractive
++
++printf 'Refreshing package lists...\n'
++apt-get update -qq
++
++if [[ "$CHECK_ONLY" == true ]]; then
++  UPGRADABLE="$(apt-get -s -o Debug::NoLocking=1 upgrade 2>/dev/null | awk '/^Inst /{n++} END{print n+0}')"
++  if [[ "$UPGRADABLE" -eq 0 ]]; then
++    printf 'System is up to date. No updates available.\n'
++  else
++    printf 'Updates available: %s package(s).\n' "$UPGRADABLE"
++    apt-get -s upgrade 2>/dev/null | awk '/^Inst /{print "  " $2 " (" $3 ")"}'
++  fi
++  exit 0
++fi
++
++printf 'Installing system updates...\n'
++apt-get -y \
++  -o Dpkg::Options::=--force-confdef \
++  -o Dpkg::Options::=--force-confold \
++  full-upgrade
++
++printf 'Removing no longer needed packages...\n'
++apt-get -y autoremove
++
++printf 'AetherOS system update finished.\n'
+diff --git a/config/includes.chroot/usr/local/sbin/aetheros-netinstall b/config/includes.chroot/usr/local/sbin/aetheros-netinstall
+index a23cf4d..33b96f2 100644
+--- a/config/includes.chroot/usr/local/sbin/aetheros-netinstall
++++ b/config/includes.chroot/usr/local/sbin/aetheros-netinstall
+@@ -99,6 +99,7 @@ copy_path /etc/sysctl.d/90-aetheros.conf
+ copy_path /etc/skel
+ 
+ copy_path /usr/local/bin/aetherhub
++copy_path /usr/local/bin/aetheros-update
+ copy_path /usr/local/bin/aetheros-welcome
+ copy_path /usr/local/bin/aetheros-wallpaper
+ copy_path /usr/local/bin/aetheros-i3-cheatsheet
+diff --git a/scripts/prepare-live-build.sh b/scripts/prepare-live-build.sh
+index 74ec47a..b5d654b 100644
+--- a/scripts/prepare-live-build.sh
++++ b/scripts/prepare-live-build.sh
+@@ -8,6 +8,7 @@ chmod 0755 config/includes.chroot/usr/local/sbin/aetheros-tune
+ chmod 0755 config/includes.chroot/usr/local/sbin/aetheros-netinstall
+ chmod 0755 config/includes.chroot/usr/local/sbin/aetheros-postinstall
+ chmod 0755 config/includes.chroot/usr/local/bin/aetherhub
++chmod 0755 config/includes.chroot/usr/local/bin/aetheros-update
+ chmod 0755 config/includes.chroot/usr/local/bin/aetheros-upgrade
+ chmod 0755 config/includes.chroot/usr/local/bin/aetheros-wallpaper
+ chmod 0755 config/includes.chroot/usr/local/bin/aetheros-welcome
