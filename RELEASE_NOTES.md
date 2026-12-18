@@ -1,3 +1,37 @@
+## AetherOS Linux 2.1.0
+
+This release adds six desktop editions and extends the ARM64 builds. Every edition
+is available for `amd64` and `arm64`.
+
+### New desktop editions
+
+- **IceWM**, **MATE**, **Cinnamon**, **LXQt**, **Openbox** and **Fluxbox** join
+  XFCE, GNOME and i3. Each one has its own package manifest and ISO
+  (`AetherOS-2.1.0-<ARCH>-<EDITION>.iso`).
+- All desktops use the new **AetherM3** look: flat Material 3 surfaces, rounded
+  controls and the AetherOS orange accent. The themes use only solid colours
+  (no blur, transparency or heavy shadows), so they stay fast on weak hardware.
+- The native installer now lists all nine desktops. Online installations use the
+  package manifest of the selected desktop (`/etc/aetheros/desktops/`); offline
+  installations still clone the desktop of the booted ISO.
+- The installer window adapts to small screens (for example ARM phones with a
+  720x1600 panel): it hides the step rail, shrinks the margins and starts at the
+  monitor size.
+
+### System updates
+
+- New `aetheros-update` command updates the whole system in one step
+  (`sudo aetheros-update --yes`; `--check` lists available updates).
+- AetherHub has a new **Updates** page with **Check for Updates** and
+  **Update System** buttons that run the new command.
+
+### ARM64
+
+- The new desktop editions build and run on ARM64 as well, with packages
+  verified for `arm64` (Debian Trixie).
+- The ARM64 live image includes `f2fs-tools` for phone ports that use an f2fs
+  root filesystem.
+
 ## AetherOS Linux 2.0.0 (Codename: Nova)
 
 A major release focused on a complete native installer redesign, a refined XFCE desktop experience, refreshed boot branding, and expanded ARM64 support.

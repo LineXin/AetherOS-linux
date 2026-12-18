@@ -1,2 +1,3 @@
 # AetherHub invokes only the restricted allow-list helper.
 %sudo ALL=(root) NOPASSWD: /usr/local/sbin/aetheros-tune *
+%sudo ALL=(root) NOPASSWD: /usr/local/bin/aetheros-update --check, /usr/local/bin/aetheros-update --yes

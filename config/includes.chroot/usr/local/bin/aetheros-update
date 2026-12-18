@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# aetheros-update: update the AetherOS system (Debian packages) in one command.
+
+CHECK_ONLY=false
+ASSUME_YES=false
+
+usage() {
+  cat <<'EOF'
+Usage: sudo aetheros-update [--check | --yes]
+
+Update the AetherOS system (all installed Debian packages) in one step.
+
+Options:
+  --check   Refresh package lists and show available updates, install nothing
+  --yes, -y Install all available updates without asking
+  -h, --help Show this help
+EOF
+}
+
+fail() {
+  printf 'aetheros-update: %s\n' "$*" >&2
+  exit 1
+}
+
+while (($#)); do
+  case "$1" in
+    --check) CHECK_ONLY=true ;;
+    --yes|-y) ASSUME_YES=true ;;
+    -h|--help) usage; exit 0 ;;
+    *) usage >&2; fail "unknown option: $1" ;;
+  esac
+  shift
+done
+
+if [[ "$CHECK_ONLY" == true && "$ASSUME_YES" == true ]]; then
+  fail "--check and --yes cannot be used together"
+fi
+
+if [[ "${EUID:-$(id -u)}" -ne 0 ]]; then
+  fail "root privileges are required; run with sudo"
+fi
+
+for command_name in apt-get dpkg-query; do
+  command -v "$command_name" >/dev/null 2>&1 || fail "required command not found: $command_name"
+done
+
+export DEBIAN_FRONTEND=noninteractive
+
+printf 'Refreshing package lists...\n'
+apt-get update -qq
+
+if [[ "$CHECK_ONLY" == true ]]; then
+  UPGRADABLE="$(apt-get -s -o Debug::NoLocking=1 upgrade 2>/dev/null | awk '/^Inst /{n++} END{print n+0}')"
+  if [[ "$UPGRADABLE" -eq 0 ]]; then
+    printf 'System is up to date. No updates available.\n'
+  else
+    printf 'Updates available: %s package(s).\n' "$UPGRADABLE"
+    apt-get -s upgrade 2>/dev/null | awk '/^Inst /{print "  " $2 " (" $3 ")"}'
+  fi
+  exit 0
+fi
+
+printf 'Installing system updates...\n'
+apt-get -y \
+  -o Dpkg::Options::=--force-confdef \
+  -o Dpkg::Options::=--force-confold \
+  full-upgrade
+
+printf 'Removing no longer needed packages...\n'
+apt-get -y autoremove
+
+printf 'AetherOS system update finished.\n'

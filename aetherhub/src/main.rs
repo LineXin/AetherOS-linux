@@ -1,5 +1,6 @@
 use gtk4::gdk::Display;
 use gtk4::gio::ApplicationFlags;
+use gtk4::glib;
 use gtk4::prelude::*;
 use gtk4::{
     AlertDialog, Align, Application, ApplicationWindow, Box as GtkBox, Button, CssProvider,
@@ -9,9 +10,13 @@ use gtk4::{
 use std::env;
 use std::fs;
 use std::process::Command;
+use std::sync::mpsc;
+use std::thread;
+use std::time::Duration;
 
 const APP_ID: &str = "org.aetheros.AetherHub";
 const HELPER: &str = "/usr/local/sbin/aetheros-tune";
+const UPDATE_BIN: &str = "/usr/local/bin/aetheros-update";
 const INSTALLER_BIN: &str = "/usr/local/bin/aether-installer";
 
 fn run_cmd(program: &str, args: &[&str]) -> (bool, String) {
@@ -656,7 +661,85 @@ fn build_ui(app: &Application) {
     }
     appearance.append(&card_with(&wp_row));
 
-    // 6. Maintenance
+    // 6. Updates
+    let updates = add_page(&stack, "Updates", "⟳", "System Updates");
+    updates.append(&info_card(
+        "One-step system update",
+        "Refresh the package lists and install all available updates for AetherOS and its Debian packages. The same action is available in a terminal with: sudo aetheros-update --yes",
+    ));
+    let update_status = styled_label("Not checked yet.", Some("secondary"));
+    update_status.set_wrap(true);
+    update_status.set_xalign(0.0);
+    let update_log = styled_label("", Some("mono"));
+    update_log.set_wrap(true);
+    update_log.set_xalign(0.0);
+
+    let update_row = GtkBox::new(Orientation::Horizontal, 10);
+    let check_btn = Button::with_label("Check for Updates");
+    let update_btn = Button::with_label("Update System");
+    update_btn.add_css_class("suggested-action");
+
+    for (btn, check_only) in [(&check_btn, true), (&update_btn, false)] {
+        let win_c = win.clone();
+        let status_c = update_status.clone();
+        let log_c = update_log.clone();
+        let check_c = check_btn.clone();
+        let update_c = update_btn.clone();
+        btn.connect_clicked(move |_| {
+            status_c.set_text(if check_only {
+                "Checking for updates..."
+            } else {
+                "Updating system..."
+            });
+            log_c.set_text("");
+            check_c.set_sensitive(false);
+            update_c.set_sensitive(false);
+            let (tx, rx) = mpsc::channel::<(bool, String)>();
+            thread::spawn(move || {
+                let arg = if check_only { "--check" } else { "--yes" };
+                let _ = tx.send(run_cmd("sudo", &[UPDATE_BIN, arg]));
+            });
+            let status_poll = status_c.clone();
+            let log_poll = log_c.clone();
+            let check_poll = check_c.clone();
+            let update_poll = update_c.clone();
+            glib::timeout_add_local(Duration::from_millis(150), move || {
+                match rx.try_recv() {
+                    Ok((ok, msg)) => {
+                        check_poll.set_sensitive(true);
+                        update_poll.set_sensitive(true);
+                        status_poll.set_text(if ok {
+                            if check_only {
+                                "Update check finished."
+                            } else {
+                                "System updated. Restart if the kernel or drivers changed."
+                            }
+                        } else {
+                            "Update failed. See the details below."
+                        });
+                        log_poll.set_text(&msg);
+                        glib::ControlFlow::Break
+                    }
+                    Err(mpsc::TryRecvError::Empty) => glib::ControlFlow::Continue,
+                    Err(mpsc::TryRecvError::Disconnected) => {
+                        check_poll.set_sensitive(true);
+                        update_poll.set_sensitive(true);
+                        status_poll.set_text("Update failed: no result from helper.");
+                        glib::ControlFlow::Break
+                    }
+                }
+            });
+        });
+    }
+    update_row.append(&check_btn);
+    update_row.append(&update_btn);
+    updates.append(&card_with(&update_row));
+    let update_result = make_card();
+    update_result.append(&update_status);
+    update_result.append(&update_log);
+    updates.append(&update_result);
+
+    // 7. Maintenance
     let maint = add_page(&stack, "Maintenance", "⚒", "System Maintenance");
     maint.append(&info_card(
         "System health & cleanup",
@@ -683,7 +766,7 @@ fn build_ui(app: &Application) {
     maint_row.append(&apt_clean_btn);
     maint.append(&card_with(&maint_row));
 
-    // 7. About
+    // 8. About
     let about = add_page(&stack, "About", "ⓘ", "About AetherHub");
     about.append(&info_card(
         "AetherHub 0.4 (Rust + GTK4)",
@@ -701,6 +784,7 @@ fn build_ui(app: &Application) {
             Some("services") => "Services",
             Some("network") => "Network",
             Some("appearance") => "Appearance",
+            Some("updates") => "Updates",
             Some("maintenance") => "Maintenance",
             Some("about") => "About",
             _ => "Settings",

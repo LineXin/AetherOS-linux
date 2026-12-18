@@ -99,6 +99,7 @@ copy_path /etc/sysctl.d/90-aetheros.conf
 copy_path /etc/skel
 
 copy_path /usr/local/bin/aetherhub
+copy_path /usr/local/bin/aetheros-update
 copy_path /usr/local/bin/aetheros-welcome
 copy_path /usr/local/bin/aetheros-wallpaper
 copy_path /usr/local/bin/aetheros-i3-cheatsheet
