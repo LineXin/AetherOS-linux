@@ -22,7 +22,9 @@ jobs:
           cat .ci-tmp/q-00 .ci-tmp/q-01 .ci-tmp/q-02 .ci-tmp/q-03 .ci-tmp/q-04 .ci-tmp/q-05 .ci-tmp/q-06 .ci-tmp/q-07 | base64 -d | xz -d > /tmp/aetheros-2.2.patch
           git apply --check /tmp/aetheros-2.2.patch
           git apply /tmp/aetheros-2.2.patch
-          rm -rf .ci-tmp .github/workflows/temp-apply-2.2.yml
+          rm -rf .ci-tmp
+          git checkout -- .github/workflows
+          rm -f .github/workflows/aetheros-2.2-ci.yml
           git config user.name "LineXin"
           git config user.email "LineXin@users.noreply.github.com"
           git add -A
