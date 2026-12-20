@@ -7,7 +7,7 @@ on:
         description: "Release tag to publish (leave as is on tag push - the pushed tag wins)"
         required: false
         type: string
-        default: "v2.1.0"
+        default: "v2.2.0"
       editions:
         description: "Editions to build"
         required: true
@@ -26,6 +26,7 @@ on:
           - lxqt
           - openbox
           - fluxbox
+          - installer
       architectures:
         description: "Architectures to build"
         required: true
@@ -60,7 +61,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  VERSION: "2.1.0"
+  VERSION: "2.2.0"
 
 jobs:
   plan:
@@ -82,7 +83,7 @@ jobs:
           set -euo pipefail
           case "$EDITIONS" in
             default) eds='["xfce","gnome"]' ;;
-            all)     eds='["xfce","gnome","i3","icewm","mate","cinnamon","lxqt","openbox","fluxbox"]' ;;
+            all)     eds='["xfce","gnome","i3","icewm","mate","cinnamon","lxqt","openbox","fluxbox","installer"]' ;;
             new)     eds='["icewm","mate","cinnamon","lxqt","openbox","fluxbox"]' ;;
             *)       eds="[\"$EDITIONS\"]" ;;
           esac
@@ -94,7 +95,7 @@ jobs:
             '[ $ars[] as $arch | $eds[] as $edition | {arch: $arch, edition: $edition} ]')"
           tag="$INPUT_TAG"
           if [ -z "$tag" ]; then
-            if [ "$REF_TYPE" = "tag" ]; then tag="$REF_NAME"; else tag="v2.1.0"; fi
+            if [ "$REF_TYPE" = "tag" ]; then tag="$REF_NAME"; else tag="v2.2.0"; fi
           fi
           {
             echo "matrix={\"include\":${matrix}}"
