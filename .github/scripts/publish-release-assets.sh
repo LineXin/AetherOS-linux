@@ -73,12 +73,10 @@ target="${GITHUB_SHA:-main}"
 jq -n --arg tag "$TAG" --arg title "$TITLE" --rawfile body "$NOTES" --arg target "$target" \
   '{tag_name: $tag, target_commitish: $target, name: $title, body: $body, draft: true, prerelease: false}' \
   > "$STAGING/.release.json"
-gh api --method POST "$API/releases" --input "$STAGING/.release.json" >/dev/null
-
-release_id="$(gh api "$API/releases?per_page=100" | jq -r --arg tag "$TAG" '
-  .[] | select(.tag_name == $tag and .draft == true) | .id' | head -n 1)"
-if [ -z "$release_id" ]; then
-  echo "ERROR: could not find the new draft release for $TAG." >&2
+created="$(gh api --method POST "$API/releases" --input "$STAGING/.release.json")"
+release_id="$(printf '%s' "$created" | jq -r '.id // empty')"
+if [ -z "$release_id" ] || [ "$release_id" = "null" ]; then
+  echo "ERROR: could not create the draft release for $TAG." >&2
   exit 1
 fi
 echo "Created draft release $TAG (id $release_id)."
