@@ -1,5 +1,0 @@
-  - name: Check AetherDeploy scripts are ASCII for Windows PowerShell
-    run: |
-      set -euo pipefail
-      for file in aetherdeploy/AetherDeploy.ps1 aetherdeploy/lib/AetherDeploy.Core.ps1 aetherdeploy/tests/Test-AetherDeploy.ps1 aetherdeploy/AetherDeploy.cmd; do
-        if LC_ALL=C grep -n '[^ -~\t]' "$file"; then
