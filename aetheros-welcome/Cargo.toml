@@ -2,7 +2,7 @@
 name = "aetheros-welcome"
 version = "0.2.0"
 edition = "2021"
-rust-version = "1.85"
+rust-version = "1.87"
 resolver = "3"
 description = "Native GTK4 + Rust welcome screen for AetherOS"
 
