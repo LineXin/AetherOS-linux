@@ -102,6 +102,7 @@ jobs:
     name: Publish GitHub Release
     needs: build
     runs-on: ubuntu-24.04
+    timeout-minutes: 180
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -136,15 +137,13 @@ jobs:
           } >> release-assets/RELEASE_NOTES.md
 
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ inputs.release_tag }}
-          name: ${{ inputs.release_title }}
-          body_path: release-assets/RELEASE_NOTES.md
-          files: |
-            release-assets/*.iso*
-            release-assets/SHA256SUMS
-          draft: false
-          prerelease: false
-          make_latest: true
-          fail_on_unmatched_files: true
+        # Upload one asset at a time with retries. The old softprops action
+        # uploaded all 20 ISOs in parallel and the runner shut down mid-upload,
+        # leaving a draft release with only SHA256SUMS.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash .github/scripts/publish-release-assets.sh \
+            release-assets \
+            "${{ inputs.release_tag }}" \
+            "${{ inputs.release_title }}"
