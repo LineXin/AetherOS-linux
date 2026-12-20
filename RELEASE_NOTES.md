@@ -1,4 +1,4 @@
-## AetherOS Linux 2.2.0
+## AetherOS Linux 2.2.0 (Codename: Nova)
 
 AetherOS 2.2.0 adds a dedicated Graphical Installer edition, the first beta of
 AetherStore, AetherOS First Boot Setup and AetherDeploy for Windows. All
@@ -98,7 +98,7 @@ AetherOS 2.1.0 desktop editions and features are preserved.
   shell helpers, sudoers rules, desktop entries, ASCII-only PowerShell files,
   Windows PowerShell parsing and the AetherDeploy core tests.
 
-## AetherOS Linux 2.1.0
+## AetherOS Linux 2.1.0 (Old version)
 
 This release adds six desktop editions and extends the ARM64 builds. Every edition
 is available for `amd64` and `arm64`.
