@@ -2,6 +2,8 @@
 name = "aetheros-firstboot"
 version = "0.1.0"
 edition = "2021"
+rust-version = "1.85"
+resolver = "3"
 description = "AetherOS First Boot Setup - native GTK4 first-run wizard"
 
 [dependencies]
