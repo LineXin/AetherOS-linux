@@ -1,0 +1,121 @@
+name: AetherOS 2.2 CI
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "aether-installer/**"
+      - "aetherstore/**"
+      - "aetheros-firstboot/**"
+      - "aetherdeploy/**"
+      - "aetherhub/**"
+      - "aetheros-welcome/**"
+      - "scripts/**"
+      - "config/includes.chroot/usr/local/**"
+      - "config/includes.chroot/etc/sudoers.d/**"
+      - "config/includes.chroot/etc/xdg/autostart/**"
+      - "config/hooks/live/**"
+      - ".github/workflows/aetheros-2.2-ci.yml"
+  pull_request:
+    paths:
+      - "aether-installer/**"
+      - "aetherstore/**"
+      - "aetheros-firstboot/**"
+      - "aetherdeploy/**"
+      - "scripts/**"
+
+permissions:
+  contents: read
+
+jobs:
+  linux-check:
+    name: Rust apps, helpers and packaging checks
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install GTK4 build dependencies and validators
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libgtk-4-dev desktop-file-utils
+
+      - name: Check all native Rust applications
+        run: |
+          set -euo pipefail
+          cargo check --manifest-path aether-installer/Cargo.toml --all-targets
+          cargo check --manifest-path aetherhub/Cargo.toml --all-targets
+          cargo check --manifest-path aetheros-welcome/Cargo.toml --all-targets
+          cargo check --manifest-path aetherstore/Cargo.toml --all-targets
+          cargo check --manifest-path aetheros-firstboot/Cargo.toml --all-targets
+
+      - name: Run installer engine tests
+        run: cargo test --manifest-path aether-installer/Cargo.toml --bin aether-install-engine
+
+      - name: Check shell scripts and sudoers rules
+        run: |
+          set -euo pipefail
+          bash -n scripts/build.sh
+          bash -n scripts/repack-latest.sh
+          bash -n scripts/prepare-live-build.sh
+          bash -n config/includes.chroot/usr/local/sbin/aetherstore-ctl
+          bash -n config/includes.chroot/usr/local/sbin/aetheros-firstboot-ctl
+          bash -n config/includes.chroot/usr/local/sbin/aetheros-netinstall
+          sh -n config/includes.chroot/usr/local/bin/aetheros-live-installer
+          for hook in config/hooks/live/*.hook.chroot; do sh -n "$hook"; done
+          sudo visudo -cf config/includes.chroot/etc/sudoers.d/aetherhub
+          sudo visudo -cf config/includes.chroot/etc/sudoers.d/aetherstore
+          sudo visudo -cf config/includes.chroot/etc/sudoers.d/aetheros-firstboot
+
+      - name: Validate desktop entries
+        run: |
+          set -euo pipefail
+          desktop-file-validate config/includes.chroot/usr/share/applications/aetherstore.desktop
+          desktop-file-validate config/includes.chroot/usr/share/applications/aetheros-firstboot.desktop
+          desktop-file-validate config/includes.chroot/usr/share/applications/aetherhub.desktop
+          desktop-file-validate config/includes.chroot/usr/share/applications/aetheros-installer.desktop
+          desktop-file-validate config/includes.chroot/usr/share/applications/aetheros-welcome.desktop
+
+      - name: Check AetherDeploy scripts are ASCII for Windows PowerShell
+        run: |
+          set -euo pipefail
+          for file in aetherdeploy/AetherDeploy.ps1 aetherdeploy/lib/AetherDeploy.Core.ps1 aetherdeploy/tests/Test-AetherDeploy.ps1 aetherdeploy/AetherDeploy.cmd; do
+            if LC_ALL=C grep -n '[^ -~\t]' "$file"; then
+              echo "Non-ASCII character in $file" >&2
+              exit 1
+            fi
+          done
+
+  windows-check:
+    name: AetherDeploy PowerShell parse and core tests
+    runs-on: windows-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Parse AetherDeploy PowerShell files
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          $files = @(
+            "aetherdeploy/AetherDeploy.ps1",
+            "aetherdeploy/lib/AetherDeploy.Core.ps1",
+            "aetherdeploy/tests/Test-AetherDeploy.ps1"
+          )
+          $failed = $false
+          foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            $null = [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file).Path, [ref]$tokens, [ref]$errors)
+            if ($errors.Count -gt 0) {
+              foreach ($parseError in $errors) { Write-Host ("{0}: {1}" -f $file, $parseError.Message) }
+              $failed = $true
+            } else {
+              Write-Host ("Parsed OK: {0}" -f $file)
+            }
+          }
+          if ($failed) { exit 1 }
+
+      - name: Run AetherDeploy core tests
+        shell: powershell
+        run: ./aetherdeploy/tests/Test-AetherDeploy.ps1

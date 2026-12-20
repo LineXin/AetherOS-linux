@@ -6,6 +6,9 @@ on:
       - feature/aether-installer-engine
     paths:
       - "aether-installer/**"
+      - "aetherstore/**"
+      - "aetheros-firstboot/**"
+      - "aetherdeploy/**"
       - "aetherhub/**"
       - "aetheros-welcome/**"
       - "config/includes.chroot/usr/local/bin/aetheros-welcome"
@@ -21,6 +24,9 @@ on:
   pull_request:
     paths:
       - "aether-installer/**"
+      - "aetherstore/**"
+      - "aetheros-firstboot/**"
+      - "aetherdeploy/**"
       - "config/hooks/live/0100-aetheros-branding.hook.chroot"
       - "scripts/build.sh"
       - "config/packages/common.txt"
@@ -46,16 +52,25 @@ jobs:
       - name: Build installer binaries in release mode
         run: cargo build --release --manifest-path aether-installer/Cargo.toml
 
-      - name: Check AetherHub and Welcome integration
+      - name: Check AetherHub, Welcome, AetherStore and First Boot Setup
         run: |
           cargo check --manifest-path aetherhub/Cargo.toml --all-targets
           cargo check --manifest-path aetheros-welcome/Cargo.toml --all-targets
+          cargo check --manifest-path aetherstore/Cargo.toml --all-targets
+          cargo check --manifest-path aetheros-firstboot/Cargo.toml --all-targets
 
       - name: Run installer engine tests
         run: cargo test --manifest-path aether-installer/Cargo.toml --bin aether-install-engine
 
-      - name: Validate branding hook syntax
-        run: sh -n config/hooks/live/0100-aetheros-branding.hook.chroot
+      - name: Validate helper and hook syntax
+        run: |
+          sh -n config/hooks/live/0100-aetheros-branding.hook.chroot
+          bash -n config/includes.chroot/usr/local/sbin/aetherstore-ctl
+          bash -n config/includes.chroot/usr/local/sbin/aetheros-firstboot-ctl
+          bash -n config/includes.chroot/usr/local/sbin/aetheros-netinstall
+          sh -n config/includes.chroot/usr/local/bin/aetheros-live-installer
+          sudo visudo -cf config/includes.chroot/etc/sudoers.d/aetherstore
+          sudo visudo -cf config/includes.chroot/etc/sudoers.d/aetheros-firstboot
 
       - name: Ensure Calamares is no longer required by branding
         run: |
