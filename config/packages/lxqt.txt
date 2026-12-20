@@ -1,4 +1,4 @@
-# AetherOS 2.1.0 — LXQt edition.
+# AetherOS 2.2.0 — LXQt edition.
 # Lightweight Qt desktop with the AetherM3 palette (Material 3).
 lxqt-core
 lxqt-panel

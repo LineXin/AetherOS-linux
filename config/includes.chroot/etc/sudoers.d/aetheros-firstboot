@@ -1,0 +1,3 @@
+# AetherOS First Boot Setup invokes only the restricted setup helper.
+# The helper validates every value before it changes system files.
+%sudo ALL=(root) NOPASSWD: /usr/local/sbin/aetheros-firstboot-ctl set-locale *, /usr/local/sbin/aetheros-firstboot-ctl set-timezone *, /usr/local/sbin/aetheros-firstboot-ctl set-keyboard *, /usr/local/sbin/aetheros-firstboot-ctl set-user *, /usr/local/sbin/aetheros-firstboot-ctl set-session *, /usr/local/sbin/aetheros-firstboot-ctl wifi *, /usr/local/sbin/aetheros-firstboot-ctl finish

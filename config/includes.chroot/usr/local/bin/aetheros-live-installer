@@ -1,0 +1,8 @@
+#!/bin/sh
+# The dedicated Graphical Installer edition and AetherDeploy set the kernel
+# parameter aetheros.installer=1. Normal live sessions and installed systems
+# do not have it, so this autostart entry does nothing there.
+if grep -qE '(^|[[:space:]])aetheros\.installer(=1)?([[:space:]]|$)' /proc/cmdline 2>/dev/null; then
+    exec /usr/local/bin/aether-installer
+fi
+exit 0

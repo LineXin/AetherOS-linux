@@ -1,0 +1,67 @@
+#!/bin/bash
+# AetherStore Beta privileged helper.
+# Every operation uses the real Debian package manager (APT/dpkg) and the
+# repositories configured on this system. Package names are validated against
+# the APT cache before apt-get runs.
+set -euo pipefail
+
+if [ "$(id -u)" -ne 0 ]; then
+    echo "ERROR: aetherstore-ctl must run as root." >&2
+    exit 1
+fi
+
+export LC_ALL=C
+export DEBIAN_FRONTEND=noninteractive
+
+valid_name() {
+    [[ "$1" =~ ^[a-z0-9][a-z0-9+.-]+$ ]] || return 1
+    # Reject leading '-' so a package name can never become an option.
+    [[ "$1" != -* ]]
+}
+
+require_available() {
+    valid_name "$1" || { echo "ERROR: invalid package name: $1" >&2; exit 2; }
+    apt-cache show "$1" >/dev/null 2>&1 || { echo "ERROR: package is not present in the configured repositories: $1" >&2; exit 3; }
+}
+
+require_installed() {
+    valid_name "$1" || { echo "ERROR: invalid package name: $1" >&2; exit 2; }
+    dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q 'install ok installed' \
+        || { echo "ERROR: package is not installed: $1" >&2; exit 4; }
+}
+
+action="${1:-}"
+[ -n "$action" ] || { echo "Usage: aetherstore-ctl refresh|install PKG...|remove PKG...|upgrade [PKG...]" >&2; exit 2; }
+shift
+
+case "$action" in
+    refresh)
+        [ "$#" -eq 0 ] || { echo "ERROR: refresh takes no arguments." >&2; exit 2; }
+        apt-get update
+        ;;
+    install)
+        [ "$#" -gt 0 ] || { echo "ERROR: install needs at least one package." >&2; exit 2; }
+        for pkg in "$@"; do require_available "$pkg"; done
+        apt-get install -y "$@"
+        ;;
+    remove)
+        [ "$#" -gt 0 ] || { echo "ERROR: remove needs at least one package." >&2; exit 2; }
+        for pkg in "$@"; do require_installed "$pkg"; done
+        apt-get remove -y "$@"
+        ;;
+    upgrade)
+        if [ "$#" -eq 0 ]; then
+            apt-get upgrade -y
+        else
+            for pkg in "$@"; do
+                require_available "$pkg"
+                require_installed "$pkg"
+            done
+            apt-get install -y --only-upgrade "$@"
+        fi
+        ;;
+    *)
+        echo "ERROR: unknown action: $action" >&2
+        exit 2
+        ;;
+esac

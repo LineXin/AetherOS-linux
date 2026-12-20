@@ -94,21 +94,30 @@ copy_path /etc/xdg/xfce4
 copy_path /etc/xdg/autostart/aetheros-welcome.desktop
 copy_path /etc/xdg/autostart/aetheros-wallpaper.desktop
 copy_path /etc/sudoers.d/aetherhub
+copy_path /etc/sudoers.d/aetherstore
+copy_path /etc/sudoers.d/aetheros-firstboot
+copy_path /etc/xdg/autostart/aetheros-firstboot.desktop
 copy_path /etc/systemd/system/aetheros-tune.service
 copy_path /etc/sysctl.d/90-aetheros.conf
 copy_path /etc/skel
 
 copy_path /usr/local/bin/aetherhub
+copy_path /usr/local/bin/aetherstore
+copy_path /usr/local/bin/aetheros-firstboot
 copy_path /usr/local/bin/aetheros-update
 copy_path /usr/local/bin/aetheros-welcome
 copy_path /usr/local/bin/aetheros-wallpaper
 copy_path /usr/local/bin/aetheros-i3-cheatsheet
+copy_path /usr/local/sbin/aetherstore-ctl
+copy_path /usr/local/sbin/aetheros-firstboot-ctl
 copy_path /usr/local/sbin/aetheros-tune
 copy_path /usr/local/sbin/aetheros-postinstall
 
 copy_path /usr/share/aetheros
 copy_path /usr/share/applications/aetherhub.desktop
+copy_path /usr/share/applications/aetherstore.desktop
 copy_path /usr/share/applications/aetheros-welcome.desktop
+copy_path /usr/share/applications/aetheros-firstboot.desktop
 copy_path /usr/share/polkit-1/actions/org.aetheros.tune.policy
 copy_path /usr/share/backgrounds
 copy_path /usr/share/gnome-background-properties/aetheros-wallpapers.xml
@@ -123,6 +132,7 @@ for size in 48 64 128 256; do
     copy_path "/usr/share/icons/hicolor/${size}x${size}/emblems/emblem-debian-symbolic.png"
 done
 copy_path /usr/share/icons/hicolor/scalable/apps/aetherhub.svg
+copy_path /usr/share/icons/hicolor/scalable/apps/aetherstore.svg
 copy_path /usr/share/pixmaps/aetheros.png
 copy_path /usr/share/pixmaps/debian-logo.png
 copy_path /usr/share/pixmaps/faces/aetheros.png

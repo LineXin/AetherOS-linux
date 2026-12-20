@@ -1,0 +1,3 @@
+# AetherStore Beta invokes only the restricted package helper.
+# The helper validates every package name against APT/dpkg before it runs apt-get.
+%sudo ALL=(root) NOPASSWD: /usr/local/sbin/aetherstore-ctl install *, /usr/local/sbin/aetherstore-ctl remove *, /usr/local/sbin/aetherstore-ctl upgrade, /usr/local/sbin/aetherstore-ctl upgrade *, /usr/local/sbin/aetherstore-ctl refresh

@@ -22,7 +22,7 @@ picture-uri='file:///usr/share/backgrounds/img1.jpg'
 enabled-extensions=['appindicatorsupport@rgcjonas.gmail.com', 'dash2dock-lite@icedman.github.com', 'blur-my-shell@aunetx']
 favorite-apps=['aetheros-welcome.desktop', 'aetheros-installer.desktop', 'aetherhub.desktop', 'kitty.desktop', 'firefox-esr.desktop', 'org.gnome.Nautilus.desktop']
 
-# MATE (AetherOS 2.1.0, AetherM3 Material 3 theme)
+# MATE (AetherOS 2.2.0, AetherM3 Material 3 theme)
 [org/mate/desktop/interface]
 gtk-theme='AetherM3'
 icon-theme='Papirus-Dark'
@@ -39,7 +39,7 @@ picture-options='zoom'
 theme='BlackMATE'
 titlebar-font='Inter Bold 10'
 
-# Cinnamon (AetherOS 2.1.0, AetherM3 Material 3 theme)
+# Cinnamon (AetherOS 2.2.0, AetherM3 Material 3 theme)
 [org/cinnamon/desktop/interface]
 gtk-theme='AetherM3'
 icon-theme='Papirus-Dark'

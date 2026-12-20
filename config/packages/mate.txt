@@ -1,4 +1,4 @@
-# AetherOS 2.1.0 — MATE edition.
+# AetherOS 2.2.0 — MATE edition.
 # Classic desktop with the AetherM3 GTK theme (Material 3).
 mate-desktop-environment-core
 mate-terminal

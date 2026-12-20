@@ -1,4 +1,4 @@
-# AetherOS 2.1.0 — Fluxbox edition.
+# AetherOS 2.2.0 — Fluxbox edition.
 # Very light window manager with the AetherM3 (Material 3) theme.
 fluxbox
 feh

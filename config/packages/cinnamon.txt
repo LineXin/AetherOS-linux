@@ -1,4 +1,4 @@
-# AetherOS 2.1.0 — Cinnamon edition.
+# AetherOS 2.2.0 — Cinnamon edition.
 # Modern desktop with the AetherM3 GTK and shell theme (Material 3).
 cinnamon
 cinnamon-desktop-environment

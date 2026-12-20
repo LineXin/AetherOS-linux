@@ -98,7 +98,7 @@ if command -v gtk-update-icon-cache >/dev/null 2>&1; then
     gtk-update-icon-cache -f /usr/share/icons/hicolor || true
 fi
 
-for bin in /usr/local/sbin/aetheros-tune /usr/local/sbin/aetheros-netinstall /usr/local/sbin/aetheros-postinstall /usr/local/bin/aetherhub /usr/local/bin/aetheros-update /usr/local/bin/aetheros-wallpaper /usr/local/bin/aetheros-welcome /usr/local/bin/aether-installer; do
+for bin in /usr/local/sbin/aetheros-tune /usr/local/sbin/aetheros-netinstall /usr/local/sbin/aetheros-postinstall /usr/local/sbin/aetherstore-ctl /usr/local/sbin/aetheros-firstboot-ctl /usr/local/bin/aetherhub /usr/local/bin/aetherstore /usr/local/bin/aetheros-firstboot /usr/local/bin/aetheros-live-installer /usr/local/bin/aetheros-update /usr/local/bin/aetheros-wallpaper /usr/local/bin/aetheros-welcome /usr/local/bin/aether-installer; do
     [ -f "$bin" ] && chmod 0755 "$bin"
 done
 chown -R root:root /etc/sudoers.d /etc/dconf /etc/gtk-3.0 /etc/gtk-4.0 /etc/gdm3 /etc/xdg /etc/aetheros /usr/local /usr/share/aetheros 2>/dev/null || true
@@ -106,3 +106,5 @@ find /etc/xdg/xfce4/xfconf/xfce-perchannel-xml -maxdepth 1 -type f -name '*.xml'
 chmod 0755 /etc/sudoers.d
 chmod 0440 /etc/sudoers.d/* 2>/dev/null || true
 visudo -cf /etc/sudoers.d/aetherhub
+visudo -cf /etc/sudoers.d/aetherstore
+visudo -cf /etc/sudoers.d/aetheros-firstboot

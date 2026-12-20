@@ -1,0 +1,149 @@
+#!/bin/bash
+# AetherOS First Boot Setup privileged helper.
+# Each action validates its input, changes only the matching system file and
+# never accepts a shell command from the GUI.
+set -euo pipefail
+
+if [ "$(id -u)" -ne 0 ]; then
+    echo "ERROR: aetheros-firstboot-ctl must run as root." >&2
+    exit 1
+fi
+
+export LC_ALL=C
+export DEBIAN_FRONTEND=noninteractive
+
+fail() { echo "ERROR: $*" >&2; exit 2; }
+
+action="${1:-}"
+[ -n "$action" ] || fail "Usage: aetheros-firstboot-ctl set-locale|set-timezone|set-keyboard|set-user|set-session|wifi|finish ..."
+shift
+
+case "$action" in
+    set-locale)
+        [ "$#" -eq 1 ] || fail "set-locale needs one locale."
+        locale="$1"
+        [[ "$locale" =~ ^[A-Za-z0-9_.@-]+$ ]] || fail "Invalid locale."
+        if ! grep -qE "^${locale}[[:space:]]+UTF-8" /usr/share/i18n/SUPPORTED 2>/dev/null; then
+            fail "Locale is not listed as UTF-8 in /usr/share/i18n/SUPPORTED: $locale"
+        fi
+        install -d -m 0755 /etc/default
+        if [ -f /etc/locale.gen ]; then
+            if ! grep -qxF "${locale} UTF-8" /etc/locale.gen; then
+                echo "${locale} UTF-8" >> /etc/locale.gen
+            fi
+        fi
+        if command -v locale-gen >/dev/null 2>&1; then
+            locale-gen
+        fi
+        if command -v update-locale >/dev/null 2>&1; then
+            update-locale "LANG=${locale}"
+        else
+            echo "LANG=${locale}" > /etc/default/locale
+        fi
+        echo "Language set to ${locale}."
+        ;;
+    set-timezone)
+        [ "$#" -eq 1 ] || fail "set-timezone needs one time zone."
+        zone="$1"
+        [[ "$zone" =~ ^[A-Za-z0-9_+.-]+(/[A-Za-z0-9_+.-]+)*$ ]] || fail "Invalid time zone."
+        [ -f "/usr/share/zoneinfo/${zone}" ] || fail "Time zone does not exist: ${zone}"
+        ln -sfn "/usr/share/zoneinfo/${zone}" /etc/localtime
+        echo "${zone}" > /etc/timezone
+        if command -v timedatectl >/dev/null 2>&1; then
+            timedatectl set-timezone "$zone" >/dev/null 2>&1 || true
+        fi
+        echo "Time zone set to ${zone}."
+        ;;
+    set-keyboard)
+        [ "$#" -eq 1 ] || fail "set-keyboard needs one layout."
+        layout="$1"
+        [[ "$layout" =~ ^[a-z0-9_-]+$ ]] || fail "Invalid keyboard layout."
+        found=0
+        for rules in /usr/share/X11/xkb/rules/base.lst /usr/share/X11/xkb/rules/evdev.lst; do
+            [ -f "$rules" ] || continue
+            if awk -v l="$layout" '
+                /^! layout/ { in_layout=1; next }
+                /^!/ { in_layout=0 }
+                in_layout && $1 == l { found=1 }
+                END { exit(found ? 0 : 1) }
+            ' "$rules"; then
+                found=1
+                break
+            fi
+        done
+        [ "$found" -eq 1 ] || fail "Keyboard layout is not listed in the XKB rules: ${layout}"
+        install -d -m 0755 /etc/default
+        cat > /etc/default/keyboard <<EOF
+XKBMODEL="pc105"
+XKBLAYOUT="${layout}"
+XKBVARIANT=""
+XKBOPTIONS=""
+EOF
+        if command -v setupcon >/dev/null 2>&1; then
+            setupcon --force >/dev/null 2>&1 || true
+        fi
+        echo "Keyboard layout set to ${layout}."
+        ;;
+    set-user)
+        [ "$#" -eq 3 ] || fail "set-user needs USER FULLNAME ADMIN(0|1)."
+        user="$1"; fullname="$2"; admin="$3"
+        [[ "$user" =~ ^[a-z][a-z0-9_-]{0,31}$ ]] || fail "Invalid username."
+        [[ "$fullname" != *:* && "$fullname" != *$'\n'* && "$fullname" != *$'\r'* ]] || fail "Invalid full name."
+        case "$admin" in 0|1) ;; *) fail "ADMIN must be 0 or 1." ;; esac
+        IFS= read -r password || true
+        [ -n "$password" ] || fail "Password must not be empty."
+        [[ "$password" != *:* && "$password" != *$'\n'* && "$password" != *$'\r'* ]] || fail "Password must not contain a colon or newline."
+        if id -u "$user" >/dev/null 2>&1; then
+            usermod -c "$fullname" "$user"
+            if [ "$admin" = 1 ]; then usermod -aG sudo "$user"; else gpasswd -d "$user" sudo >/dev/null 2>&1 || true; fi
+        else
+            if [ "$admin" = 1 ]; then
+                useradd -m -s /bin/bash -c "$fullname" -G sudo "$user"
+            else
+                useradd -m -s /bin/bash -c "$fullname" "$user"
+            fi
+        fi
+        printf '%s:%s\n' "$user" "$password" | chpasswd
+        echo "Account ${user} is ready."
+        ;;
+    set-session)
+        [ "$#" -eq 2 ] || fail "set-session needs USER SESSION."
+        user="$1"; session="$2"
+        [[ "$user" =~ ^[a-z][a-z0-9_-]{0,31}$ ]] || fail "Invalid username."
+        [[ "$session" =~ ^[A-Za-z0-9_.-]+$ ]] || fail "Invalid session name."
+        [ -f "/usr/share/xsessions/${session}.desktop" ] || fail "Session is not installed: ${session}"
+        id -u "$user" >/dev/null 2>&1 || fail "User does not exist: ${user}"
+        install -d -m 0700 /var/lib/AccountsService/users
+        file="/var/lib/AccountsService/users/${user}"
+        touch "$file"
+        if grep -q '^XSession=' "$file"; then
+            sed -i "s|^XSession=.*|XSession=${session}|" "$file"
+        else
+            printf 'XSession=%s\n' "$session" >> "$file"
+        fi
+        chown root:root "$file"
+        chmod 0600 "$file"
+        echo "Desktop session set to ${session} for ${user}."
+        ;;
+    wifi)
+        [ "$#" -eq 2 ] || fail "wifi needs SSID PASSWORD."
+        ssid="$1"; password="$2"
+        [ -n "$ssid" ] || fail "SSID must not be empty."
+        command -v nmcli >/dev/null 2>&1 || fail "NetworkManager (nmcli) is not installed."
+        if [ -n "$password" ]; then
+            nmcli --wait 45 device wifi connect "$ssid" password "$password"
+        else
+            nmcli --wait 45 device wifi connect "$ssid"
+        fi
+        ;;
+    finish)
+        [ "$#" -eq 0 ] || fail "finish takes no arguments."
+        install -d -m 0755 /var/lib/aetheros
+        date -u +'%Y-%m-%dT%H:%M:%SZ' > /var/lib/aetheros/firstboot-done
+        chmod 0644 /var/lib/aetheros/firstboot-done
+        echo "First Boot Setup finished."
+        ;;
+    *)
+        fail "Unknown action: $action"
+        ;;
+esac

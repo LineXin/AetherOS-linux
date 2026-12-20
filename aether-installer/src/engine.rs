@@ -158,6 +158,8 @@ pub struct InstallConfig {
     pub locale: String,
     pub keyboard: String,
     pub confirmation: String,
+    /// Add other installed operating systems to the GRUB menu (os-prober).
+    pub detect_os: bool,
 }
 
 fn run(program: &str, args: &[&str]) -> Result<(), String> {
@@ -665,11 +667,21 @@ fn install_aetheros_assets() -> Result<(), String> {
         "/usr/share/plymouth",
         "/usr/share/glib-2.0/schemas",
         "/usr/local/bin/aetherhub",
+        "/usr/local/bin/aetherstore",
+        "/usr/local/bin/aetheros-firstboot",
         "/usr/local/bin/aetheros-wallpaper",
         "/usr/local/bin/aetheros-welcome",
+        "/usr/local/bin/aetheros-update",
+        "/usr/local/sbin/aetherstore-ctl",
+        "/usr/local/sbin/aetheros-firstboot-ctl",
         "/usr/local/sbin/aetheros-tune",
         "/usr/local/sbin/aetheros-netinstall",
         "/usr/local/sbin/aetheros-postinstall",
+        "/usr/share/applications/aetherhub.desktop",
+        "/usr/share/applications/aetherstore.desktop",
+        "/usr/share/applications/aetheros-welcome.desktop",
+        "/usr/share/applications/aetheros-firstboot.desktop",
+        "/usr/share/icons/hicolor/scalable/apps/aetherstore.svg",
     ] {
         copy_live_asset(source)?;
     }
@@ -932,6 +944,11 @@ echo 'Installed the BIOS bootloader on {disk}.'
             bios_target = grub_bios_target(),
         )
     };
+    let os_prober_stage = if config.detect_os {
+        String::from("if command -v os-prober >/dev/null 2>&1; then\n  if ! grep -q '^GRUB_DISABLE_OS_PROBER=false$' /etc/default/grub; then\n    echo 'GRUB_DISABLE_OS_PROBER=false' >> /etc/default/grub\n  fi\n  os-prober || true\nfi")
+    } else {
+        String::from("if ! grep -q '^GRUB_DISABLE_OS_PROBER=true$' /etc/default/grub; then\n  echo 'GRUB_DISABLE_OS_PROBER=true' >> /etc/default/grub\nfi")
+    };
     let post = format!(r###"#!/bin/bash
 set -euo pipefail
 # The chroot inherits the live session LANG, but the target locale files are
@@ -940,12 +957,7 @@ export LC_ALL=C
 export LANG=C
 update-initramfs -u -k all
 {bootloader}
-if command -v os-prober >/dev/null 2>&1; then
-  if ! grep -q '^GRUB_DISABLE_OS_PROBER=false$' /etc/default/grub; then
-    echo 'GRUB_DISABLE_OS_PROBER=false' >> /etc/default/grub
-  fi
-  os-prober || true
-fi
+{os_prober}
 update-grub
 systemctl enable NetworkManager
 if [ -f /etc/sudoers.d/aetherhub ]; then
@@ -954,6 +966,7 @@ if [ -f /etc/sudoers.d/aetherhub ]; then
 fi
 "###,
         bootloader = bootloader_stage,
+        os_prober = os_prober_stage,
     );
     report_progress(if layout.efi.is_some() {
         "Installing the UEFI bootloader"
@@ -1041,6 +1054,7 @@ mod tests {
             locale: "en_US.UTF-8".into(),
             keyboard: "us".into(),
             confirmation: String::new(),
+            detect_os: true,
         };
         assert!(validate_identity(&config).is_err());
     }

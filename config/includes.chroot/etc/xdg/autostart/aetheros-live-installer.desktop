@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=AetherOS Graphical Installer
+Comment=Start the AetherOS graphical installer when the live media was booted with the aetheros.installer parameter
+Exec=/usr/local/bin/aetheros-live-installer
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

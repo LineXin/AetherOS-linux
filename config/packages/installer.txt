@@ -1,0 +1,19 @@
+# AetherOS 2.2.0 — Graphical Installer edition.
+# A small XFCE live session that starts the AetherOS graphical installer
+# automatically (kernel parameter aetheros.installer=1 in scripts/build.sh).
+xfce4
+xfce4-panel
+thunar
+xfce4-settings
+xfce4-notifyd
+xfce4-power-manager
+xfce4-screenshooter
+lightdm
+lightdm-gtk-greeter
+network-manager-gnome
+pavucontrol
+adwaita-icon-theme
+arc-theme
+fonts-cantarell
+# Tools used by the graphical install engine and partition editing.
+gparted

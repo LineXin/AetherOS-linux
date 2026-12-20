@@ -5,9 +5,9 @@ use engine::{InstallConfig, Mode};
 
 fn usage() -> ! {
     eprintln!("Aether Installer engine");
-    eprintln!("Clean:  aether-install-engine clean DISK USER HOST TIMEZONE DESKTOP LOCALE KEYBOARD 'ERASE /dev/sdX'");
-    eprintln!("Dual:   aether-install-engine dual ROOT EFI USER HOST TIMEZONE DESKTOP LOCALE KEYBOARD 'FORMAT /dev/sdXN'");
-    eprintln!("Manual: aether-install-engine manual ROOT EFI USER HOST TIMEZONE DESKTOP LOCALE KEYBOARD 'FORMAT /dev/sdXN'");
+    eprintln!("Clean:  aether-install-engine clean DISK USER HOST TIMEZONE DESKTOP LOCALE KEYBOARD 'ERASE /dev/sdX' [detect-os=yes|no]");
+    eprintln!("Dual:   aether-install-engine dual ROOT EFI USER HOST TIMEZONE DESKTOP LOCALE KEYBOARD 'FORMAT /dev/sdXN' [detect-os=yes|no]");
+    eprintln!("Manual: aether-install-engine manual ROOT EFI USER HOST TIMEZONE DESKTOP LOCALE KEYBOARD 'FORMAT /dev/sdXN' [detect-os=yes|no]");
     eprintln!("Pass '-' instead of EFI on a Legacy (BIOS) computer.");
     std::process::exit(2);
 }
@@ -24,7 +24,21 @@ fn efi_argument(value: &str) -> Option<String> {
 }
 
 fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+
+    // The bootloader option is optional so existing command lines keep working.
+    let detect_os = match args.last().map(String::as_str) {
+        Some("detect-os=no") => {
+            args.pop();
+            false
+        }
+        Some("detect-os=yes") => {
+            args.pop();
+            true
+        }
+        _ => true,
+    };
+
     let config = match args.first().map(String::as_str) {
         Some("clean") if args.len() == 9 => InstallConfig {
             mode: Mode::Clean,
@@ -38,6 +52,7 @@ fn main() {
             locale: args[6].clone(),
             keyboard: args[7].clone(),
             confirmation: args[8].clone(),
+            detect_os,
         },
         Some("dual") if args.len() == 10 => InstallConfig {
             mode: Mode::DualBoot,
@@ -51,6 +66,7 @@ fn main() {
             locale: args[7].clone(),
             keyboard: args[8].clone(),
             confirmation: args[9].clone(),
+            detect_os,
         },
         Some("manual") if args.len() == 10 => InstallConfig {
             mode: Mode::Manual,
@@ -64,6 +80,7 @@ fn main() {
             locale: args[7].clone(),
             keyboard: args[8].clone(),
             confirmation: args[9].clone(),
+            detect_os,
         },
         _ => usage(),
     };

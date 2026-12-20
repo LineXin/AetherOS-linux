@@ -4,14 +4,14 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="$ROOT/output"
 WORK="$ROOT/work-repack"
-VERSION="2.1.0"
+VERSION="2.2.0"
 
 DE="${1:-${AETHEROS_DE:-xfce}}"
 DE="$(printf '%s' "$DE" | tr '[:upper:]' '[:lower:]')"
 case "$DE" in
-  xfce|gnome|i3|icewm|mate|cinnamon|lxqt|openbox|fluxbox) ;;
+  xfce|gnome|i3|icewm|mate|cinnamon|lxqt|openbox|fluxbox|installer) ;;
   *)
-    echo "ERROR: Unsupported desktop environment '$DE'. Choose 'xfce', 'gnome', 'i3', 'icewm', 'mate', 'cinnamon', 'lxqt', 'openbox' or 'fluxbox'." >&2
+    echo "ERROR: Unsupported edition '$DE'. Choose 'xfce', 'gnome', 'i3', 'icewm', 'mate', 'cinnamon', 'lxqt', 'openbox', 'fluxbox' or 'installer'." >&2
     exit 2
     ;;
 esac
@@ -95,6 +95,20 @@ if command -v cargo >/dev/null 2>&1 && [ -f "$ROOT/aetheros-welcome/Cargo.toml" 
     "$ROOT/config/includes.chroot/usr/local/bin/aetheros-welcome"
 fi
 
+if command -v cargo >/dev/null 2>&1 && [ -f "$ROOT/aetherstore/Cargo.toml" ]; then
+  echo "Building AetherStore (Rust + GTK4)..."
+  cargo build --release --manifest-path "$ROOT/aetherstore/Cargo.toml"
+  install -D -m 0755 "$ROOT/aetherstore/target/release/aetherstore" \
+    "$ROOT/config/includes.chroot/usr/local/bin/aetherstore"
+fi
+
+if command -v cargo >/dev/null 2>&1 && [ -f "$ROOT/aetheros-firstboot/Cargo.toml" ]; then
+  echo "Building AetherOS First Boot Setup (Rust + GTK4)..."
+  cargo build --release --manifest-path "$ROOT/aetheros-firstboot/Cargo.toml"
+  install -D -m 0755 "$ROOT/aetheros-firstboot/target/release/aetheros-firstboot" \
+    "$ROOT/config/includes.chroot/usr/local/bin/aetheros-firstboot"
+fi
+
 mkdir -p "$OUT" "$WORK"
 rm -f "$OUT"/*.iso "$OUT"/*.part-* "$OUT/SHA256SUMS"
 $SUDO rm -rf "$WORK/squashfs-root" "$WORK/source.iso" "$WORK/filesystem.squashfs" "$WORK/filesystem.squashfs.new"
@@ -119,6 +133,10 @@ rm -f "$WORK/filesystem.squashfs"
 
 echo "Overlaying config/includes.chroot/..."
 $SUDO cp -r --preserve=mode,timestamps "$ROOT/config/includes.chroot/." "$WORK/squashfs-root/"
+if [ "$DE" = "installer" ]; then
+  # The installer edition opens only the graphical installer at login.
+  $SUDO rm -f "$WORK/squashfs-root/etc/xdg/autostart/aetheros-welcome.desktop"
+fi
 $SUDO mkdir -p "$WORK/squashfs-root/etc/aetheros"
 # The installer feeds these manifests to apt-get through xargs, so they must hold
 # package names only: drop comments and blank lines.
@@ -131,7 +149,7 @@ $SUDO mkdir -p "$WORK/squashfs-root/etc/aetheros/desktops"
 for manifest in "$ROOT"/config/packages/*.txt; do
   name="$(basename "$manifest" .txt)"
   case "$name" in
-    common|common.*|aetherhub) continue ;;
+    common|common.*|aetherhub|installer) continue ;;
   esac
   grep -vE '^[[:space:]]*(#|$)' "$manifest" \
     | $SUDO tee "$WORK/squashfs-root/etc/aetheros/desktops/${name}.txt" >/dev/null

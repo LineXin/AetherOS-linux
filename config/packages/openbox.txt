@@ -1,4 +1,4 @@
-# AetherOS 2.1.0 — Openbox edition.
+# AetherOS 2.2.0 — Openbox edition.
 # Minimal window manager with tint2 panel and the AetherM3 (Material 3) theme.
 openbox
 tint2

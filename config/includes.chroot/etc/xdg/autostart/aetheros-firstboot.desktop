@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=AetherOS First Boot Setup
+Comment=Run the AetherOS first-boot wizard once on a new installation
+Exec=/usr/local/bin/aetheros-firstboot --autostart
+Icon=aetheros
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=AetherStore
+GenericName=Application Store
+Comment=Install, remove and update applications from the configured Debian repositories
+Exec=/usr/local/bin/aetherstore
+Icon=aetherstore
+Terminal=false
+Categories=System;PackageManager;
+Keywords=store;apps;packages;install;remove;update;

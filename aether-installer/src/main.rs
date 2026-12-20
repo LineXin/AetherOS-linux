@@ -19,17 +19,18 @@ extern "C" {
     fn kill(pid: i32, signal: i32) -> i32;
 }
 
-const PAGES: [&str; 9] = [
-    "welcome", "region", "keyboard", "desktop", "disk",
+const PAGES: [&str; 10] = [
+    "welcome", "region", "keyboard", "desktop", "disk", "bootloader",
     "about", "network", "install", "finish",
 ];
 
-const STEP_TITLES: [&str; 9] = [
+const STEP_TITLES: [&str; 10] = [
     "Welcome",
     "Language & time",
     "Keyboard",
     "Desktop",
     "Disk setup",
+    "Bootloader",
     "About AetherOS",
     "Network",
     "Review & install",
@@ -308,6 +309,7 @@ struct Selections {
     root_partition: Entry,
     efi_partition: Entry,
     disk_status: Label,
+    detect_os: CheckButton,
     username: Entry,
     hostname: Entry,
     password: PasswordEntry,
@@ -522,7 +524,7 @@ fn build_ui(app: &Application) {
     header_spacer.set_hexpand(true);
     header.append(&header_spacer);
 
-    let version = Label::new(Some("VERSION 0.2.0"));
+    let version = Label::new(Some("VERSION 0.3.0"));
     version.add_css_class("version-pill");
     header.append(&version);
     root.append(&header);
@@ -724,7 +726,36 @@ fn build_ui(app: &Application) {
     disk_page.append(&disk_note);
     stack.add_named(&disk_page, Some(PAGES[4]));
 
-    // 06 — About.
+    // 06 — Bootloader. The engine detects the firmware mode and writes the
+    // matching GRUB bootloader. The page shows that real mode and lets the user
+    // control os-prober, which changes the GRUB configuration on the target.
+    let bootloader = page_box(
+        "Bootloader",
+        "AetherOS installs GRUB automatically for the firmware mode this computer booted with.",
+    );
+    let is_uefi = Path::new("/sys/firmware/efi").exists();
+    let boot_mode = if is_uefi {
+        "UEFI firmware detected. The installer sets up the signed shim and GRUB with the AetherOS boot entry, and also writes the removable-media fallback loader."
+    } else if cfg!(target_arch = "x86_64") {
+        "Legacy (BIOS) firmware detected. The installer writes the GRUB i386-pc bootloader to the target disk."
+    } else {
+        "Legacy (BIOS) firmware detected. Legacy boot is available on amd64 only. Restart this computer and boot the installation media in UEFI mode."
+    };
+    let bootloader_card = GtkBox::new(Orientation::Vertical, 10);
+    bootloader_card.add_css_class("surface-card");
+    bootloader_card.append(&field_label("Detected firmware mode"));
+    let boot_mode_label = paragraph(boot_mode);
+    bootloader_card.append(&boot_mode_label);
+    bootloader_card.append(&paragraph("Boot manager label: AetherOS"));
+    bootloader.append(&bootloader_card);
+    let detect_os = CheckButton::with_label("Detect other operating systems and add them to the boot menu (os-prober)");
+    detect_os.set_active(true);
+    detect_os.add_css_class("choice-card");
+    bootloader.append(&detect_os);
+    bootloader.append(&paragraph("The bootloader is installed only after you confirm the installation. On Legacy BIOS the target disk receives a 1 MiB BIOS boot partition. On UEFI the EFI System Partition is created or reused as shown in Disk setup."));
+    stack.add_named(&bootloader, Some(PAGES[5]));
+
+    // 07 — About.
     let about = page_box(
         "About AetherOS",
         "AetherOS is an independent Debian-based Linux distribution focused on a clean, fast and refined desktop experience.",
@@ -735,9 +766,9 @@ fn build_ui(app: &Application) {
     about_card.append(&paragraph("LineXin — Founder and lead developer of AetherOS."));
     about_card.append(&paragraph("Kilib1k — Developer and collaborator; proposed the idea of creating a native AetherOS installer."));
     about.append(&about_card);
-    stack.add_named(&about, Some(PAGES[5]));
+    stack.add_named(&about, Some(PAGES[6]));
 
-    // 07 — Network check. The check itself runs off the GTK main thread.
+    // 08 — Network check. The check itself runs off the GTK main thread.
     let network = page_box(
         "Internet connection",
         "An internet connection downloads a fresh Debian base. Without internet, the installer can copy the selected desktop from this live ISO when the required components are available.",
@@ -788,9 +819,9 @@ fn build_ui(app: &Application) {
             }
         });
     });
-    stack.add_named(&network, Some(PAGES[6]));
+    stack.add_named(&network, Some(PAGES[7]));
 
-    // 08 — Review, then live installation progress.
+    // 09 — Review, then live installation progress.
     let install_page = page_box(
         "Review and install",
         "Confirm your account details before starting. Disk preparation and installation only begin after you select Install.",
@@ -893,9 +924,9 @@ fn build_ui(app: &Application) {
     install_views.add_named(&progress_view, Some("running"));
 
     install_page.append(&install_views);
-    stack.add_named(&install_page, Some(PAGES[7]));
+    stack.add_named(&install_page, Some(PAGES[8]));
 
-    // 09 — Completion.
+    // 10 — Completion.
     let finish = page_box(
         "AetherOS is ready",
         "The installation completed successfully. Remove the USB installation media and restart your computer to enter your new system.",
@@ -912,7 +943,24 @@ fn build_ui(app: &Application) {
     finish_card.append(&success_title);
     finish_card.append(&paragraph("Your AetherOS system has been configured and the bootloader has been installed."));
     finish.append(&finish_card);
-    stack.add_named(&finish, Some(PAGES[8]));
+    let finish_status = paragraph("");
+    finish_status.add_css_class("status-message");
+    finish.append(&finish_status);
+    let restart_row = GtkBox::new(Orientation::Horizontal, 10);
+    let restart = Button::with_label("Restart computer");
+    restart.add_css_class("primary-action");
+    let restart_status = finish_status.clone();
+    restart.connect_clicked(move |_| {
+        restart_status.set_text("Restarting the computer… Remove the installation media.");
+        match Command::new("systemctl").arg("reboot").status() {
+            Ok(status) if status.success() => {}
+            Ok(_) => restart_status.set_text("The system did not accept the restart request. Remove the installation media and restart the computer manually."),
+            Err(error) => restart_status.set_text(&format!("Could not restart automatically ({error}). Remove the installation media and restart the computer manually.")),
+        }
+    });
+    restart_row.append(&restart);
+    finish.append(&restart_row);
+    stack.add_named(&finish, Some(PAGES[9]));
 
     let scroller = ScrolledWindow::new();
     scroller.set_policy(PolicyType::Never, PolicyType::Automatic);
@@ -985,6 +1033,7 @@ fn build_ui(app: &Application) {
         root_partition,
         efi_partition,
         disk_status,
+        detect_os,
         username,
         hostname,
         password,
@@ -1080,9 +1129,9 @@ fn build_ui(app: &Application) {
         current_back.set(index);
         stack_back.set_visible_child_name(PAGES[index]);
         update_step_navigation(&nav_back, index);
-        counter_back.set_text(&format!("STEP {:02} OF 09", index + 1));
+        counter_back.set_text(&format!("STEP {:02} OF 10", index + 1));
         back_back.set_sensitive(index > 0);
-        next_back.set_label(if index == 7 { "Retry" } else { "Continue" });
+        next_back.set_label(if index == 8 { "Retry" } else { "Continue" });
     });
 
     let stack_next = stack.clone();
@@ -1111,7 +1160,7 @@ fn build_ui(app: &Application) {
 
     next.connect_clicked(move |_| {
         let index = current_next.get();
-        if index == 8 {
+        if index == 9 {
             app_next.quit();
             return;
         }
@@ -1134,9 +1183,9 @@ fn build_ui(app: &Application) {
             current_next.set(new_index);
             stack_next.set_visible_child_name(PAGES[new_index]);
             update_step_navigation(&nav_next, new_index);
-            counter_next.set_text(&format!("STEP {:02} OF 09", new_index + 1));
+            counter_next.set_text(&format!("STEP {:02} OF 10", new_index + 1));
             back_next.set_sensitive(true);
-            next_next.set_label(if new_index == 7 { "Install" } else { "Continue" });
+            next_next.set_label(if new_index == 8 { "Install" } else { "Continue" });
             return;
         }
 
@@ -1213,6 +1262,7 @@ fn build_ui(app: &Application) {
         }
         install_acknowledged_next.set(false);
 
+        let detect_os_value = if s.detect_os.is_active() { "detect-os=yes" } else { "detect-os=no" };
         args.extend([
             username_value,
             hostname_value,
@@ -1221,6 +1271,7 @@ fn build_ui(app: &Application) {
             locale,
             keymap,
             confirmation_value,
+            detect_os_value.to_string(),
         ]);
 
         status_next.set_text("Installation has started. Keep your computer powered on.");
@@ -1424,10 +1475,10 @@ fn build_ui(app: &Application) {
                         description_done.set_text("AetherOS has been installed and the bootloader is ready.");
                         error_done.set_text("");
                         error_done.set_visible(false);
-                        current_done.set(8);
-                        stack_done.set_visible_child_name(PAGES[8]);
-                        update_step_navigation(&nav_done, 8);
-                        counter_done.set_text("STEP 09 OF 09");
+                        current_done.set(9);
+                        stack_done.set_visible_child_name(PAGES[9]);
+                        update_step_navigation(&nav_done, 9);
+                        counter_done.set_text("STEP 10 OF 10");
                         status_done.set_text("Installation completed successfully.");
                         next_done.set_sensitive(true);
                         next_done.set_label("Finish");

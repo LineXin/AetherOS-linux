@@ -4,14 +4,14 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="$ROOT/output"
 BUILD_DIR="$ROOT/build-lb"
-VERSION="2.1.0"
+VERSION="2.2.0"
 
 DE="${1:-${AETHEROS_DE:-xfce}}"
 DE="$(printf '%s' "$DE" | tr '[:upper:]' '[:lower:]')"
 case "$DE" in
-  xfce|gnome|i3|icewm|mate|cinnamon|lxqt|openbox|fluxbox) ;;
+  xfce|gnome|i3|icewm|mate|cinnamon|lxqt|openbox|fluxbox|installer) ;;
   *)
-    echo "ERROR: Unsupported desktop environment '$DE'. Choose 'xfce', 'gnome', 'i3', 'icewm', 'mate', 'cinnamon', 'lxqt', 'openbox' or 'fluxbox'." >&2
+    echo "ERROR: Unsupported edition '$DE'. Choose 'xfce', 'gnome', 'i3', 'icewm', 'mate', 'cinnamon', 'lxqt', 'openbox', 'fluxbox' or 'installer'." >&2
     exit 2
     ;;
 esac
@@ -86,6 +86,20 @@ if [ "$BUILD_RUST_APPS" = true ] && command -v cargo >/dev/null 2>&1 && [ -f "$R
     "$ROOT/config/includes.chroot/usr/share/applications/org.aetheros.installer.desktop"
 fi
 
+if [ "$BUILD_RUST_APPS" = true ] && command -v cargo >/dev/null 2>&1 && [ -f "$ROOT/aetherstore/Cargo.toml" ]; then
+  echo "Building AetherStore (Rust + GTK4)..."
+  cargo build --release --manifest-path "$ROOT/aetherstore/Cargo.toml"
+  install -D -m 0755 "$ROOT/aetherstore/target/release/aetherstore" \
+    "$ROOT/config/includes.chroot/usr/local/bin/aetherstore"
+fi
+
+if [ "$BUILD_RUST_APPS" = true ] && command -v cargo >/dev/null 2>&1 && [ -f "$ROOT/aetheros-firstboot/Cargo.toml" ]; then
+  echo "Building AetherOS First Boot Setup (Rust + GTK4)..."
+  cargo build --release --manifest-path "$ROOT/aetheros-firstboot/Cargo.toml"
+  install -D -m 0755 "$ROOT/aetheros-firstboot/target/release/aetheros-firstboot" \
+    "$ROOT/config/includes.chroot/usr/local/bin/aetheros-firstboot"
+fi
+
 mkdir -p "$OUT" "$BUILD_DIR"
 rm -f "$OUT"/*.iso "$OUT"/*.part-* "$OUT/SHA256SUMS"
 
@@ -95,6 +109,10 @@ cd "$BUILD_DIR"
 $SUDO lb clean --purge || true
 rm -rf config auto local
 cp -a "$ROOT/config" "$BUILD_DIR/config"
+if [ "$DE" = "installer" ]; then
+  # The installer edition opens only the graphical installer at login.
+  rm -f "$BUILD_DIR/config/includes.chroot/etc/xdg/autostart/aetheros-welcome.desktop"
+fi
 mkdir -p "$BUILD_DIR/config/includes.chroot/etc/aetheros"
 # The installer feeds these manifests to apt-get through xargs, so they must hold
 # package names only: drop comments and blank lines.
@@ -111,7 +129,7 @@ mkdir -p "$BUILD_DIR/config/includes.chroot/etc/aetheros/desktops"
 for manifest in "$ROOT"/config/packages/*.txt; do
   name="$(basename "$manifest" .txt)"
   case "$name" in
-    common|common.*|aetherhub) continue ;;
+    common|common.*|aetherhub|installer) continue ;;
   esac
   grep -vE '^[[:space:]]*(#|$)' "$manifest" \
     > "$BUILD_DIR/config/includes.chroot/etc/aetheros/desktops/${name}.txt"
@@ -125,6 +143,12 @@ if [ "$ARCH" = "arm64" ]; then
   LB_ARCH_ARGS+=(--bootloaders grub-efi --linux-flavours arm64)
 fi
 
+BOOTAPPEND="boot=live components username=aetheros user-fullname=AetherOS hostname=aetheros quiet splash"
+if [ "$DE" = "installer" ]; then
+  # The autostart entry starts the graphical installer only with this parameter.
+  BOOTAPPEND="$BOOTAPPEND aetheros.installer=1"
+fi
+
 lb config \
   --mode debian \
   --distribution trixie \
@@ -134,7 +158,7 @@ lb config \
   --mirror-chroot "http://deb.debian.org/debian" \
   --mirror-binary "http://deb.debian.org/debian" \
   --binary-images iso-hybrid \
-  --bootappend-live "boot=live components username=aetheros user-fullname=AetherOS hostname=aetheros quiet splash" \
+  --bootappend-live "${BOOTAPPEND}" \
   --iso-application "AetherOS" \
   --iso-publisher "AetherOS" \
   --iso-volume "AetherOS-${DE_UPPER}" \

@@ -8,3 +8,9 @@ aetheros-welcome/target/
 aether-installer/target/
 aether-installer/Cargo.lock
 build-lb/
+aetherstore/target/
+aetheros-firstboot/target/
+aetherstore/Cargo.lock
+aetheros-firstboot/Cargo.lock
+aetherhub/Cargo.lock
+aetheros-welcome/Cargo.lock

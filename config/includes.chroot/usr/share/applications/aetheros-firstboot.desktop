@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=AetherOS First Boot Setup
+Comment=Set up language, time, keyboard, account, internet and desktop after installation
+Exec=/usr/local/bin/aetheros-firstboot
+Icon=aetheros
+Terminal=false
+Categories=System;Settings;
+Keywords=firstboot;setup;language;timezone;account;wifi;
