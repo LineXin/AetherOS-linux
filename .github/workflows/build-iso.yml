@@ -169,7 +169,7 @@ jobs:
             --volume "$HOME/.cargo-cache:/root/.cargo" \
             --workdir /workspace \
             debian:trixie \
-            bash -c "apt-get update && apt-get install -y --no-install-recommends curl ca-certificates python3 live-build debootstrap squashfs-tools xorriso $BOOT_PKGS rustc cargo libgtk-4-dev pkg-config && bash $SCRIPT \"\$AETHEROS_DE\" \"\$AETHEROS_ARCH\""
+            bash -c "apt-get update && apt-get install -y --no-install-recommends curl ca-certificates python3 live-build debootstrap squashfs-tools xorriso $BOOT_PKGS rustc cargo libgtk-4-dev pkg-config && curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain 1.87.0 && . /root/.cargo/env && bash $SCRIPT \"\$AETHEROS_DE\" \"\$AETHEROS_ARCH\""
           sudo chown -R "$(id -u):$(id -g)" output || true
           # The container writes this cache as root; hand it back to the runner
           # so the cache save below can read it.

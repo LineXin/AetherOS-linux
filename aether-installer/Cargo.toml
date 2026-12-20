@@ -2,7 +2,7 @@
 name = "aether-installer"
 version = "0.3.0"
 edition = "2021"
-rust-version = "1.85"
+rust-version = "1.87"
 resolver = "3"
 description = "Native GTK4 installer interface for AetherOS"
 
