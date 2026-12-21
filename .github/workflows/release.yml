@@ -98,9 +98,28 @@ jobs:
           path: release-assets/*
           if-no-files-found: error
 
+  aetherdeploy:
+    name: Build AetherDeploy executable
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Build AetherDeploy.exe
+        shell: powershell
+        run: ./aetherdeploy/build-exe.ps1 -OutputPath AetherDeploy.exe -Version 2.2.0
+
+      - name: Upload AetherDeploy executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: aetherdeploy-windows
+          path: AetherDeploy.exe
+          if-no-files-found: error
+
   publish:
     name: Publish GitHub Release
-    needs: build
+    needs: [build, aetherdeploy]
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     steps:
@@ -123,6 +142,9 @@ jobs:
               "README.md",
               "lib/AetherDeploy.Core.ps1",
           ]
+          exe = pathlib.Path("release-assets/AetherDeploy.exe")
+          if not exe.is_file():
+              raise SystemExit(f"missing AetherDeploy executable: {exe}")
           out = pathlib.Path("release-assets/AetherDeploy-2.2.0.zip")
           with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
               for rel in files:
@@ -130,14 +152,16 @@ jobs:
                   if not src.is_file():
                       raise SystemExit(f"missing AetherDeploy file: {src}")
                   zf.write(src, rel)
+              zf.write(exe, "AetherDeploy.exe")
           PY
           test -s release-assets/AetherDeploy-2.2.0.zip
+          test -s release-assets/AetherDeploy.exe
 
       - name: Merge checksums and verify payload
         run: |
           cat release-assets/SHA256SUMS-* > release-assets/SHA256SUMS
           rm -f release-assets/SHA256SUMS-*
-          (cd release-assets && sha256sum AetherDeploy-2.2.0.zip >> SHA256SUMS)
+          (cd release-assets && sha256sum AetherDeploy-2.2.0.zip AetherDeploy.exe >> SHA256SUMS)
           test -s release-assets/SHA256SUMS
           test -n "$(find release-assets -maxdepth 1 -name 'AetherOS-2.2.0-*.iso*' -print -quit)"
           while IFS= read -r asset; do

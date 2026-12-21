@@ -1,0 +1,120 @@
+name: Update AetherDeploy assets for 2.2.0 release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build AetherDeploy.exe
+    runs-on: windows-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Build AetherDeploy.exe
+        shell: powershell
+        run: ./aetherdeploy/build-exe.ps1 -OutputPath AetherDeploy.exe -Version 2.2.0
+
+      - name: Upload AetherDeploy executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: aetherdeploy-windows
+          path: AetherDeploy.exe
+          if-no-files-found: error
+
+  attach:
+    name: Update v2.2.0 release assets and checksums
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Download AetherDeploy executable
+        uses: actions/download-artifact@v4
+        with:
+          name: aetherdeploy-windows
+          path: dist
+
+      - name: Build AetherDeploy archives
+        run: |
+          set -euo pipefail
+          test -s dist/AetherDeploy.exe
+          cp dist/AetherDeploy.exe AetherDeploy.exe
+          python3 - <<'PY'
+          import pathlib, zipfile
+          files = [
+              "AetherDeploy.cmd",
+              "AetherDeploy.ps1",
+              "README.md",
+              "lib/AetherDeploy.Core.ps1",
+              "build-exe.ps1",
+          ]
+          out = pathlib.Path("AetherDeploy-2.2.0.zip")
+          with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
+              for rel in files:
+                  src = pathlib.Path("aetherdeploy") / rel
+                  if not src.is_file():
+                      raise SystemExit(f"missing AetherDeploy file: {src}")
+                  zf.write(src, rel)
+              zf.write("AetherDeploy.exe", "AetherDeploy.exe")
+          PY
+          test -s AetherDeploy-2.2.0.zip
+          sha256sum AetherDeploy-2.2.0.zip AetherDeploy.exe
+          unzip -l AetherDeploy-2.2.0.zip
+
+      - name: Update v2.2.0 release assets and checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          release_id="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v2.2.0" --jq .id)"
+          sum_url="$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id/assets?per_page=100" \
+            --jq '.[] | select(.name == "SHA256SUMS") | .url')"
+          test -n "$sum_url"
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" \
+            "$sum_url" -o SHA256SUMS
+          test -s SHA256SUMS
+          grep -vE '  AetherDeploy(-2\.2\.0\.zip|\.exe)$' SHA256SUMS > SHA256SUMS.new || true
+          sha256sum AetherDeploy-2.2.0.zip AetherDeploy.exe >> SHA256SUMS.new
+          mv SHA256SUMS.new SHA256SUMS
+          test -s SHA256SUMS
+          assets=( AetherDeploy-2.2.0.zip AetherDeploy.exe SHA256SUMS )
+          for name in "${assets[@]}"; do
+            asset_id="$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id/assets?per_page=100" \
+              | jq -r --arg n "$name" '.[] | select(.name == $n) | .id')"
+            if [ -n "$asset_id" ]; then
+              gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$asset_id" >/dev/null
+            fi
+          done
+          for name in "${assets[@]}"; do
+            curl -fsS --connect-timeout 30 --speed-time 180 --speed-limit 1024 \
+              -X POST \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              -H "X-GitHub-Api-Version: 2022-11-28" \
+              -H "Content-Type: application/octet-stream" \
+              -T "$name" \
+              "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$release_id/assets?name=$name" >/dev/null
+          done
+          cp RELEASE_NOTES.md release-body.md
+          {
+            echo
+            echo "## SHA256 Checksums"
+            echo
+            echo '```'
+            cat SHA256SUMS
+            echo '```'
+          } >> release-body.md
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$release_id" \
+            -F body=@release-body.md >/dev/null
+          echo "Updated release $release_id:"
+          gh api "repos/$GITHUB_REPOSITORY/releases/$release_id/assets?per_page=100" \
+            --jq '.[] | "\(.name) \(.size) \(.state)"'

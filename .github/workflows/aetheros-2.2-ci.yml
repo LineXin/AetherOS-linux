@@ -72,14 +72,14 @@ jobs:
           set -euo pipefail
           desktop-file-validate config/includes.chroot/usr/share/applications/aetherstore.desktop
           desktop-file-validate config/includes.chroot/usr/share/applications/aetheros-firstboot.desktop
-          desktop-file-validate config/includes.chroot/usr/share/applications/aetherhub.desktop
           desktop-file-validate config/includes.chroot/usr/share/applications/aetheros-installer.desktop
+          desktop-file-validate config/includes.chroot/usr/share/applications/aetherhub.desktop
           desktop-file-validate config/includes.chroot/usr/share/applications/aetheros-welcome.desktop
 
       - name: Check AetherDeploy scripts are ASCII for Windows PowerShell
         run: |
           set -euo pipefail
-          for file in aetherdeploy/AetherDeploy.ps1 aetherdeploy/lib/AetherDeploy.Core.ps1 aetherdeploy/tests/Test-AetherDeploy.ps1 aetherdeploy/AetherDeploy.cmd; do
+          for file in aetherdeploy/AetherDeploy.ps1 aetherdeploy/lib/AetherDeploy.Core.ps1 aetherdeploy/build-exe.ps1 aetherdeploy/tests/Test-AetherDeploy.ps1 aetherdeploy/AetherDeploy.cmd; do
             if LC_ALL=C grep -n '[^ -~\t]' "$file"; then
               echo "Non-ASCII character in $file" >&2
               exit 1
@@ -119,3 +119,12 @@ jobs:
       - name: Run AetherDeploy core tests
         shell: powershell
         run: ./aetherdeploy/tests/Test-AetherDeploy.ps1
+
+      - name: Build AetherDeploy.exe
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          ./aetherdeploy/build-exe.ps1 -OutputPath AetherDeploy.exe -Version 2.2.0
+          $exe = Get-Item -LiteralPath "AetherDeploy.exe"
+          if ($exe.Length -lt 1024) { throw "AetherDeploy.exe is empty." }
+          Write-Host ("AetherDeploy.exe: {0} bytes" -f $exe.Length)
