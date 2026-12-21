@@ -113,10 +113,31 @@ jobs:
           path: release-assets
           merge-multiple: true
 
+      - name: Build AetherDeploy Windows archive
+        run: |
+          python3 - <<'PY'
+          import pathlib, zipfile
+          files = [
+              "AetherDeploy.cmd",
+              "AetherDeploy.ps1",
+              "README.md",
+              "lib/AetherDeploy.Core.ps1",
+          ]
+          out = pathlib.Path("release-assets/AetherDeploy-2.2.0.zip")
+          with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
+              for rel in files:
+                  src = pathlib.Path("aetherdeploy") / rel
+                  if not src.is_file():
+                      raise SystemExit(f"missing AetherDeploy file: {src}")
+                  zf.write(src, rel)
+          PY
+          test -s release-assets/AetherDeploy-2.2.0.zip
+
       - name: Merge checksums and verify payload
         run: |
           cat release-assets/SHA256SUMS-* > release-assets/SHA256SUMS
           rm -f release-assets/SHA256SUMS-*
+          (cd release-assets && sha256sum AetherDeploy-2.2.0.zip >> SHA256SUMS)
           test -s release-assets/SHA256SUMS
           test -n "$(find release-assets -maxdepth 1 -name 'AetherOS-2.2.0-*.iso*' -print -quit)"
           while IFS= read -r asset; do

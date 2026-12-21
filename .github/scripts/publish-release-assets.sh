@@ -8,7 +8,7 @@
 #
 # Usage: publish-release-assets.sh <staging-dir> <tag> <title>
 #
-# Expected files in staging-dir: *.iso, SHA256SUMS, RELEASE_NOTES.md
+# Expected files in staging-dir: *.iso, *.zip, SHA256SUMS, RELEASE_NOTES.md
 # Environment: GH_TOKEN (or GITHUB_TOKEN), GITHUB_REPOSITORY, optional GITHUB_SHA
 set -euo pipefail
 
@@ -47,7 +47,7 @@ for required in "$STAGING/SHA256SUMS" "$NOTES"; do
 done
 
 shopt -s nullglob
-assets=( "$STAGING"/*.iso "$STAGING"/SHA256SUMS )
+assets=( "$STAGING"/*.iso "$STAGING"/*.zip "$STAGING"/SHA256SUMS )
 if [ "${#assets[@]}" -eq 0 ] || [ ! -e "$STAGING/SHA256SUMS" ]; then
   echo "ERROR: no ISO or SHA256SUMS found in '$STAGING'." >&2
   exit 1

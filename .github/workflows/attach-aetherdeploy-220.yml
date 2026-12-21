@@ -1,0 +1,79 @@
+name: Attach AetherDeploy to 2.2.0 release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  attach:
+    name: Add AetherDeploy archive to v2.2.0
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Build AetherDeploy archive
+        run: |
+          python3 - <<'PY'
+          import pathlib, zipfile
+          files = [
+              "AetherDeploy.cmd",
+              "AetherDeploy.ps1",
+              "README.md",
+              "lib/AetherDeploy.Core.ps1",
+          ]
+          out = pathlib.Path("AetherDeploy-2.2.0.zip")
+          with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
+              for rel in files:
+                  src = pathlib.Path("aetherdeploy") / rel
+                  if not src.is_file():
+                      raise SystemExit(f"missing AetherDeploy file: {src}")
+                  zf.write(src, rel)
+          PY
+          test -s AetherDeploy-2.2.0.zip
+          sha256sum AetherDeploy-2.2.0.zip
+
+      - name: Update v2.2.0 release assets and checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          release_id="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v2.2.0" --jq .id)"
+          gh release download v2.2.0 --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS --output SHA256SUMS --clobber
+          test -s SHA256SUMS
+          sha256sum AetherDeploy-2.2.0.zip >> SHA256SUMS
+          for name in AetherDeploy-2.2.0.zip SHA256SUMS; do
+            asset_id="$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id/assets?per_page=100" \
+              --jq --arg n "$name" '.[] | select(.name == $n) | .id')"
+            if [ -n "$asset_id" ]; then
+              gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$asset_id" >/dev/null
+            fi
+          done
+          for name in AetherDeploy-2.2.0.zip SHA256SUMS; do
+            curl -fsS --connect-timeout 30 --speed-time 180 --speed-limit 1024 \
+              -X POST \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              -H "X-GitHub-Api-Version: 2022-11-28" \
+              -H "Content-Type: application/octet-stream" \
+              -T "$name" \
+              "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$release_id/assets?name=$name" >/dev/null
+          done
+          cp RELEASE_NOTES.md release-body.md
+          {
+            echo
+            echo "## SHA256 Checksums"
+            echo
+            echo '```'
+            cat SHA256SUMS
+            echo '```'
+          } >> release-body.md
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$release_id" \
+            -F body=@release-body.md >/dev/null
+          echo "Updated release $release_id:"
+          gh api "repos/$GITHUB_REPOSITORY/releases/$release_id/assets?per_page=100" \
+            --jq '.[] | "\(.name) \(.size) \(.state)"'
