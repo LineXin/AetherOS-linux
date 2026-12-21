@@ -539,7 +539,11 @@ function Install-AetherDeployUefiEnvironment {
         $guid = $Matches[1]
         & "$env:SystemRoot\System32\bcdedit.exe" /set $guid path "\EFI\AetherOS\BOOTX64.EFI" | Out-Null
         if ($LASTEXITCODE -ne 0) { throw "Could not set the boot entry path." }
-        & "$env:SystemRoot\System32\bcdedit.exe" /set "{fwbootmgr}" displayorder $guid /addfirst | Out-Null
+        # Keep the entry last in the firmware boot order. bootsequence starts it
+        # once on the next boot only; after that Windows Boot Manager is first
+        # again. Putting it first made every later restart return to the live
+        # installer ISO, so AetherOS Welcome kept offering "Install System".
+        & "$env:SystemRoot\System32\bcdedit.exe" /set "{fwbootmgr}" displayorder $guid /addlast | Out-Null
         & "$env:SystemRoot\System32\bcdedit.exe" /set "{fwbootmgr}" bootsequence $guid | Out-Null
 
         $state = [ordered]@{

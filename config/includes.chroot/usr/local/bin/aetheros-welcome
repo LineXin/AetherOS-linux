@@ -9,7 +9,30 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Gdk, Gtk
 
 DONE_FILE = Path.home() / ".config" / "aetheros-welcome.done"
-IS_LIVE = Path("/run/live/medium").exists()
+
+
+def is_live():
+    # A real live session boots with boot=live from a squashfs overlay. An
+    # installed system has a normal root filesystem, even if live-boot left a
+    # /run/live/medium directory behind.
+    try:
+        with open("/proc/cmdline", "r", encoding="utf-8", errors="ignore") as handle:
+            if "boot=live" in handle.read().split():
+                return True
+    except OSError:
+        pass
+    try:
+        with open("/proc/mounts", "r", encoding="utf-8", errors="ignore") as handle:
+            for line in handle:
+                fields = line.split()
+                if len(fields) >= 3 and fields[1] == "/" and fields[2] in ("overlay", "aufs"):
+                    return True
+    except OSError:
+        pass
+    return False
+
+
+IS_LIVE = is_live()
 
 TEXTS = {
     "en": {

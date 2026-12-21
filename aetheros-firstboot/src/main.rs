@@ -975,11 +975,32 @@ fn build_ui(app: &Application) {
     window.present();
 }
 
+fn is_live_session() -> bool {
+    // A real live session boots with boot=live from a squashfs overlay. An
+    // installed system has a normal root filesystem (for example ext4), even if
+    // live-boot left a /run/live/medium directory behind.
+    let cmdline_live = fs::read_to_string("/proc/cmdline")
+        .map(|cmdline| cmdline.split_whitespace().any(|word| word == "boot=live"))
+        .unwrap_or(false);
+    let overlay_root = fs::read_to_string("/proc/mounts")
+        .map(|mounts| {
+            mounts.lines().any(|line| {
+                let mut fields = line.split_whitespace();
+                fields.next();
+                let mount_point = fields.next();
+                let fs_type = fields.next();
+                mount_point == Some("/") && matches!(fs_type, Some("overlay") | Some("aufs"))
+            })
+        })
+        .unwrap_or(false);
+    cmdline_live || overlay_root
+}
+
 fn main() {
     let autostart = std::env::args().any(|arg| arg == "--autostart");
     if autostart {
         // Never start on the live media and never start twice after setup.
-        if Path::new("/run/live/medium").exists() || Path::new(DONE_MARKER).exists() {
+        if is_live_session() || Path::new(DONE_MARKER).exists() {
             return;
         }
     }

@@ -15,8 +15,24 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-. (Join-Path $scriptDir "lib\AetherDeploy.Core.ps1")
+$scriptDir = ""
+try { $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path } catch { $scriptDir = "" }
+# When AetherDeploy runs as the compiled AetherDeploy.exe, the core library is
+# already inlined by build-exe.ps1 and the script relaunches itself.
+$script:launcherPath = $PSCommandPath
+$script:launcherIsExe = $false
+try {
+    $modulePath = [System.Diagnostics.Process]::GetCurrentProcess().MainModule.FileName
+    if ($modulePath -and ([System.IO.Path]::GetFileNameWithoutExtension($modulePath) -ieq "AetherDeploy")) {
+        $script:launcherPath = $modulePath
+        $script:launcherIsExe = $true
+    }
+} catch { }
+if (-not $script:launcherPath) { $script:launcherPath = $MyInvocation.MyCommand.Path }
+if ($scriptDir) {
+    $corePath = Join-Path $scriptDir "lib\AetherDeploy.Core.ps1"
+    if (Test-Path -LiteralPath $corePath) { . $corePath }
+}
 
 function Write-WorkerLog {
     param([string]$Path, [string]$Text)
@@ -84,10 +100,14 @@ Add-Type -AssemblyName System.Windows.Forms
 
 if (-not (Test-AetherDeployAdministrator)) {
     try {
-        Start-Process -FilePath "powershell.exe" -Verb RunAs -ArgumentList @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $PSCommandPath) | Out-Null
+        if ($script:launcherIsExe) {
+            Start-Process -FilePath $script:launcherPath -Verb RunAs | Out-Null
+        } else {
+            Start-Process -FilePath "powershell.exe" -Verb RunAs -ArgumentList @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $PSCommandPath) | Out-Null
+        }
         exit 0
     } catch {
-        [System.Windows.MessageBox]::Show("AetherDeploy needs Administrator privileges. Right-click AetherDeploy.cmd and choose 'Run as administrator'.", "AetherDeploy") | Out-Null
+        [System.Windows.MessageBox]::Show("AetherDeploy needs Administrator privileges. Right-click AetherDeploy.exe or AetherDeploy.cmd and choose 'Run as administrator'.", "AetherDeploy") | Out-Null
         exit 1
     }
 }
@@ -475,17 +495,25 @@ function Start-Worker {
     $progress = Join-Path $env:TEMP ("aetherdeploy-{0}.progress" -f $Action)
     Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $progress -Force -ErrorAction SilentlyContinue
-    $argList = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ('"' + $PSCommandPath + '"'), "-WorkerAction", $Action, "-LogPath", ('"' + $log + '"'), "-ProgressPath", ('"' + $progress + '"'))
+    $workerArgs = @("-WorkerAction", $Action, "-LogPath", ('"' + $log + '"'), "-ProgressPath", ('"' + $progress + '"'))
     foreach ($key in $Arguments.Keys) {
-        $argList += ("-" + $key)
-        $argList += ('"' + ([string]$Arguments[$key]).Replace('"', '') + '"')
+        $workerArgs += ("-" + $key)
+        $workerArgs += ('"' + ([string]$Arguments[$key]).Replace('"', '') + '"')
     }
     $script:logFile = $log
     $script:progressFile = $progress
     $script:lastLogSize = 0
     $logBox.Text = ""
     $progressBar.Value = 0
-    $script:workerProcess = Start-Process -FilePath "powershell.exe" -ArgumentList ($argList -join " ") -PassThru -WindowStyle Hidden
+    if ($script:launcherIsExe) {
+        $workerFile = $script:launcherPath
+        $workerCommandLine = ($workerArgs -join " ")
+    } else {
+        $workerFile = "powershell.exe"
+        $scriptArgs = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ('"' + $script:launcherPath + '"')) + $workerArgs
+        $workerCommandLine = ($scriptArgs -join " ")
+    }
+    $script:workerProcess = Start-Process -FilePath $workerFile -ArgumentList $workerCommandLine -PassThru -WindowStyle Hidden
 }
 
 function Start-Timer {

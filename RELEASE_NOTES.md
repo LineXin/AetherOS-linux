@@ -59,7 +59,9 @@ AetherOS 2.1.0 desktop editions and features are preserved.
 ### AetherDeploy for Windows
 
 - New PowerShell + WPF application in `aetherdeploy/` (`AetherDeploy.cmd`
-  launcher) for Windows 10/11. No extra runtime is required.
+  launcher) for Windows 10/11. No extra runtime is required. The release also
+  ships the compiled 64-bit `AetherDeploy.exe` (built with PS2EXE in CI) and
+  `AetherDeploy-2.2.0.zip` with both versions.
 - ISO validation: mounts the ISO read-only and checks AetherOS live files,
   kernel/initrd names, squashfs and UEFI/BIOS boot files.
 - Hardware compatibility checks: Administrator, 64-bit Windows, UEFI or
@@ -70,11 +72,23 @@ AetherOS 2.1.0 desktop editions and features are preserved.
   `ERASE DISK <N>` before the write starts.
 - **Main disk (UEFI only, experimental):** copies the ISO to
   `C:\AetherOS\aetheros.iso`, adds GRUB files to the EFI System Partition and
-  creates a one-time Windows Boot Manager entry. Partitions and Windows files
-  are not modified. On reboot the AetherOS installer starts automatically;
-  First Boot Setup runs on the first login of the installed system. A
-  **Remove prepared boot environment** action removes the entry and added
+  creates a one-time Windows Boot Manager entry that is placed last in the
+  firmware boot order. Partitions and Windows files are not modified. On the
+  next reboot the AetherOS installer starts once; after that Windows Boot
+  Manager is first again, so later restarts no longer return to the live
+  installer. First Boot Setup runs on the first login of the installed system.
+  A **Remove prepared boot environment** action removes the entry and added
   files.
+- Fixes after the first 2.2.0 ISO test:
+  - Aether Installer: the **Continue** button on the **Network** page now opens
+    the review page again (it used to skip navigation, so the button looked
+    dead), and installation starts only from the review page.
+  - Aether Installer: the window now fits the monitor workarea, so it is no
+    longer larger than the screen on 1024x768 and other MATE sessions.
+  - AetherOS Welcome and First Boot Setup detect a live session by `boot=live`
+    and an overlay root, not only by `/run/live/medium`. An installed system no
+    longer shows **Install System** in Welcome and First Boot Setup starts on
+    the installed system.
 - Legacy BIOS is handled by the additional-disk method; main-disk preparation
   refuses Legacy BIOS with a clear message.
 - The core logic is tested on `windows-latest` in CI. Real disk writes and the

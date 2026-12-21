@@ -7,9 +7,12 @@ Windows 10/11 (PowerShell 5.1, WPF, `diskpart`, `mountvol`, `bcdedit` and the
 
 ## Launch
 
-Double-click `AetherDeploy.cmd` (or run `AetherDeploy.ps1` from an
-Administrator PowerShell). The application asks for Administrator rights and
-opens the graphical wizard.
+Double-click `AetherDeploy.exe` (the compiled application). Windows asks for
+Administrator rights through UAC and opens the graphical wizard; no console
+window appears.
+
+`AetherDeploy.cmd` (which runs `AetherDeploy.ps1` from an Administrator
+PowerShell) is kept as the script version. Both versions share the same code.
 
 ## Wizard steps
 
@@ -66,9 +69,11 @@ adds a temporary boot path:
    The last parameter makes AetherOS start the graphical installer
    automatically (`/usr/local/bin/aetheros-live-installer`).
 4. Creates a separate Windows Boot Manager entry with
-   `bcdedit /copy {bootmgr}` and sets `{fwbootmgr} bootsequence` to that entry
-   for the next boot only. The GRUB menu also has a **Windows Boot Manager**
-   fallback entry.
+   `bcdedit /copy {bootmgr}`, adds it to the **end** of the firmware boot order
+   and sets `{fwbootmgr} bootsequence` to that entry for the next boot only.
+   After that one boot Windows Boot Manager is first again, so the computer
+   does not return to the live installer on every restart. The GRUB menu also
+   has a **Windows Boot Manager** fallback entry.
 5. Saves the entry GUID and file locations to
    `%ProgramData%\AetherDeploy\state.json`.
 
@@ -106,11 +111,15 @@ is left in place. Windows itself is not modified.
 
 ## Files
 
+- `AetherDeploy.exe` - compiled 64-bit Windows application (built in CI with
+  PS2EXE from the two scripts below).
 - `AetherDeploy.ps1` - WPF wizard and worker mode.
-- `AetherDeploy.cmd` - launcher.
+- `AetherDeploy.cmd` - launcher for the script version.
 - `lib/AetherDeploy.Core.ps1` - testable logic: ISO inspection, disk
   classification, compatibility checks, GRUB config generation, raw ISO write,
   UEFI boot environment setup and removal.
+- `build-exe.ps1` - bundles the scripts and builds `AetherDeploy.exe` with
+  PS2EXE from the PowerShell Gallery.
 - `tests/Test-AetherDeploy.ps1` - non-destructive tests of the core logic.
 
 All PowerShell files are ASCII so Windows PowerShell 5.1 reads them correctly.
@@ -122,6 +131,10 @@ All PowerShell files are ASCII so Windows PowerShell 5.1 reads them correctly.
   PowerShell and checks confirmation text, ISO inspection (synthetic folder),
   GRUB config generation and compatibility decisions (system disk, small disk,
   Legacy BIOS, low free space, non-AetherOS image).
+- `build-exe.ps1` builds `AetherDeploy.exe` in CI on `windows-latest`; the
+  build checks that the bundled script parses and that the executable exists.
+  Launching the executable, the WPF window and worker mode in the `.exe`
+  version have not been run in CI (no interactive desktop there).
 - Real disk writes, `diskpart`, `bcdedit`, `mountvol` and the boot into the
   prepared environment have **not** been run in CI (no physical disk or
   firmware there) and must be tested on a spare computer or a virtual machine.

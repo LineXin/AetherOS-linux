@@ -484,15 +484,23 @@ fn build_ui(app: &Application) {
 
     // Small screens (for example ARM phones with a 720x1600 panel) have a narrow
     // logical width. Collapse the step rail and shrink margins so the wizard fits.
+    // Use the monitor workarea: it excludes desktop panels and docks, so on a
+    // 1024x768 MATE session the window no longer opens larger than the screen.
     let (screen_width, screen_height) = gtk::gdk::Display::default()
         .and_then(|display| display.monitors().item(0))
         .and_then(|monitor| monitor.downcast::<gtk::gdk::Monitor>().ok())
         .map(|monitor| {
+            let area = monitor.workarea();
             let geometry = monitor.geometry();
-            (geometry.width(), geometry.height())
+            let width = if area.width() > 0 { area.width() } else { geometry.width() };
+            let height = if area.height() > 0 { area.height() } else { geometry.height() };
+            (width, height)
         })
         .unwrap_or((1080, 700));
     let compact = screen_width < 900 || screen_height < 600;
+    let window_width = (screen_width - 80).clamp(360, 1040);
+    let window_height = (screen_height - 110).clamp(440, 700);
+    let scroller_max_height = (window_height - 200).max(180);
 
     let root = GtkBox::new(Orientation::Vertical, 0);
     root.add_css_class("installer-root");
@@ -594,7 +602,7 @@ fn build_ui(app: &Application) {
     let page_meta_spacer = GtkBox::new(Orientation::Horizontal, 0);
     page_meta_spacer.set_hexpand(true);
     page_meta.append(&page_meta_spacer);
-    let page_counter = Label::new(Some("STEP 01 OF 09"));
+    let page_counter = Label::new(Some("STEP 01 OF 10"));
     page_counter.add_css_class("page-counter");
     page_meta.append(&page_counter);
     content.append(&page_meta);
@@ -969,7 +977,7 @@ fn build_ui(app: &Application) {
     scroller.set_vexpand(false);
     scroller.set_propagate_natural_height(true);
     scroller.set_min_content_height(120);
-    scroller.set_max_content_height(if compact { (screen_height - 240).max(200) } else { 540 });
+    scroller.set_max_content_height(scroller_max_height);
     scroller.add_css_class("page-scroller");
     content.append(&scroller);
 
@@ -1006,12 +1014,12 @@ fn build_ui(app: &Application) {
     let window = ApplicationWindow::builder()
         .application(app)
         .title("AetherOS Installer")
-        .default_width(screen_width.clamp(360, 1080))
-        .default_height(screen_height.clamp(520, 700))
+        .default_width(window_width)
+        .default_height(window_height)
         .resizable(true)
         .child(&root)
         .build();
-    window.set_size_request(if compact { 320 } else { 760 }, if compact { 460 } else { 540 });
+    window.set_size_request(if compact { 320 } else { 760 }, if compact { 420 } else { 520 });
 
     let logs_scroll_toggle = logs_scroll.clone();
     let logs_toggle_button = show_logs.clone();
@@ -1165,7 +1173,9 @@ fn build_ui(app: &Application) {
             return;
         }
 
-        if index != 7 {
+        // Page 8 is the review page that starts the installation. Every other
+        // page only advances the wizard.
+        if index != 8 {
             if index == 4 {
                 match resolve_target(&selections_next) {
                     Ok(_) => {
