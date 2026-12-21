@@ -1,0 +1,28 @@
+name: Apply AetherOS 2.2.0 fixes
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Apply patch and push
+        run: |
+          set -euo pipefail
+          git apply --check fix.patch
+          git apply fix.patch
+          git config user.name "AetherOS Bot"
+          git config user.email "aetheros-bot@users.noreply.github.com"
+          git rm -q fix.patch .github/workflows/apply-aetheros-220-fixes.yml
+          git add -A
+          git commit -m "Fix installer Network navigation and window size, Welcome live detection, AetherDeploy boot order and add AetherDeploy.exe build"
+          git push origin HEAD:main
