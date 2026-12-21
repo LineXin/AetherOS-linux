@@ -20,9 +20,11 @@ jobs:
           set -euo pipefail
           git apply --check fix.patch
           git apply fix.patch
+          git checkout HEAD -- .github/workflows/aetheros-2.2-ci.yml .github/workflows/release.yml
+          rm -f .github/workflows/attach-aetherdeploy-220.yml
+          git rm -q fix.patch
           git config user.name "AetherOS Bot"
           git config user.email "aetheros-bot@users.noreply.github.com"
-          git rm -q fix.patch .github/workflows/apply-aetheros-220-fixes.yml
           git add -A
-          git commit -m "Fix installer Network navigation and window size, Welcome live detection, AetherDeploy boot order and add AetherDeploy.exe build"
+          git commit -m "Fix installer Network navigation and window size, Welcome live detection, AetherDeploy boot order and AetherDeploy.exe build script"
           git push origin HEAD:main
