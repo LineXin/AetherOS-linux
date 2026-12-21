@@ -484,22 +484,20 @@ fn build_ui(app: &Application) {
 
     // Small screens (for example ARM phones with a 720x1600 panel) have a narrow
     // logical width. Collapse the step rail and shrink margins so the wizard fits.
-    // Use the monitor workarea: it excludes desktop panels and docks, so on a
-    // 1024x768 MATE session the window no longer opens larger than the screen.
+    // Reserve room for desktop panels, docks and window decorations (for
+    // example the MATE panel on a 1024x768 screen), so the window opens
+    // smaller than the display instead of covering or crossing it.
     let (screen_width, screen_height) = gtk::gdk::Display::default()
         .and_then(|display| display.monitors().item(0))
         .and_then(|monitor| monitor.downcast::<gtk::gdk::Monitor>().ok())
         .map(|monitor| {
-            let area = monitor.workarea();
             let geometry = monitor.geometry();
-            let width = if area.width() > 0 { area.width() } else { geometry.width() };
-            let height = if area.height() > 0 { area.height() } else { geometry.height() };
-            (width, height)
+            (geometry.width(), geometry.height())
         })
         .unwrap_or((1080, 700));
     let compact = screen_width < 900 || screen_height < 600;
-    let window_width = (screen_width - 80).clamp(360, 1040);
-    let window_height = (screen_height - 110).clamp(440, 700);
+    let window_width = (screen_width - 120).clamp(360, 1040);
+    let window_height = (screen_height - 170).clamp(420, 700);
     let scroller_max_height = (window_height - 200).max(180);
 
     let root = GtkBox::new(Orientation::Vertical, 0);
