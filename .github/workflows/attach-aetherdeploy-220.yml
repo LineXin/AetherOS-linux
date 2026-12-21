@@ -43,7 +43,11 @@ jobs:
         run: |
           set -euo pipefail
           release_id="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v2.2.0" --jq .id)"
-          gh release download v2.2.0 --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS --output SHA256SUMS --clobber
+          sum_url="$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id/assets?per_page=100" \
+            --jq '.[] | select(.name == "SHA256SUMS") | .url')"
+          test -n "$sum_url"
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" \
+            "$sum_url" -o SHA256SUMS
           test -s SHA256SUMS
           sha256sum AetherDeploy-2.2.0.zip >> SHA256SUMS
           for name in AetherDeploy-2.2.0.zip SHA256SUMS; do
