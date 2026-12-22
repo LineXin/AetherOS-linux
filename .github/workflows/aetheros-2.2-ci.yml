@@ -61,11 +61,13 @@ jobs:
           bash -n config/includes.chroot/usr/local/sbin/aetherstore-ctl
           bash -n config/includes.chroot/usr/local/sbin/aetheros-firstboot-ctl
           bash -n config/includes.chroot/usr/local/sbin/aetheros-netinstall
+          bash -n config/includes.chroot/usr/local/sbin/aetheros-network-ctl
           sh -n config/includes.chroot/usr/local/bin/aetheros-live-installer
           for hook in config/hooks/live/*.hook.chroot; do sh -n "$hook"; done
           sudo visudo -cf config/includes.chroot/etc/sudoers.d/aetherhub
           sudo visudo -cf config/includes.chroot/etc/sudoers.d/aetherstore
           sudo visudo -cf config/includes.chroot/etc/sudoers.d/aetheros-firstboot
+          sudo visudo -cf config/includes.chroot/etc/sudoers.d/aetheros-network
 
       - name: Validate desktop entries
         run: |

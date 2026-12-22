@@ -13,10 +13,6 @@ on:
       - "aetheros-welcome/**"
       - "config/includes.chroot/usr/local/bin/aetheros-welcome"
       - "config/includes.chroot/usr/share/applications/aetheros-installer.desktop"
-      - "aetherhub/**"
-      - "aetheros-welcome/**"
-      - "config/includes.chroot/usr/local/bin/aetheros-welcome"
-      - "config/includes.chroot/usr/share/applications/aetheros-installer.desktop"
       - "config/hooks/live/0100-aetheros-branding.hook.chroot"
       - "scripts/build.sh"
       - "config/packages/common.txt"
@@ -73,9 +69,11 @@ jobs:
           bash -n config/includes.chroot/usr/local/sbin/aetherstore-ctl
           bash -n config/includes.chroot/usr/local/sbin/aetheros-firstboot-ctl
           bash -n config/includes.chroot/usr/local/sbin/aetheros-netinstall
+          bash -n config/includes.chroot/usr/local/sbin/aetheros-network-ctl
           sh -n config/includes.chroot/usr/local/bin/aetheros-live-installer
           sudo visudo -cf config/includes.chroot/etc/sudoers.d/aetherstore
           sudo visudo -cf config/includes.chroot/etc/sudoers.d/aetheros-firstboot
+          sudo visudo -cf config/includes.chroot/etc/sudoers.d/aetheros-network
 
       - name: Ensure Calamares is no longer required by branding
         run: |
