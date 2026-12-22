@@ -1,0 +1,28 @@
+name: Apply AetherDeploy and installer patch
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Apply patch and push
+        run: |
+          set -euo pipefail
+          cat fix3.part0.b64 fix3.part1.b64 fix3.part2.b64 fix3.part3.b64 | base64 -d | gunzip > /tmp/fix3.patch
+          git apply --whitespace=nowarn /tmp/fix3.patch
+          git config user.name "AetherOS Bot"
+          git config user.email "aetheros-bot@users.noreply.github.com"
+          git add -A
+          git commit -m "Installer network setup, AetherDeploy GitHub download and Material 3 theme"
+          git push origin HEAD:main
