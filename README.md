@@ -119,8 +119,9 @@ The first-boot wizard starts automatically (`/etc/xdg/autostart/aetheros-firstbo
 
 ## AetherDeploy (Windows)
 
-Download the repository, then run `aetherdeploy\AetherDeploy.cmd` on Windows 10/11 (it asks for Administrator rights).
+Download `AetherDeploy.exe` from the Releases page, or download the repository and run `aetherdeploy\AetherDeploy.cmd` on Windows 10/11 (it asks for Administrator rights). The window uses a Material 3 inspired dark theme.
 
+- **Image from GitHub** — choose a desktop (XFCE, MATE, GNOME, Cinnamon, LXQt, i3, IceWM, Openbox, Fluxbox or the small Graphical Installer edition) and download the matching image from the latest GitHub release. The SHA256 checksum is verified and the download can be cancelled before any disk is touched.
 - **Additional disk** — writes a verified AetherOS ISO to a separate HDD/SSD, preserving Windows on the other disk. Requires a checkbox and the exact text `ERASE DISK <N>`; the system/Windows disk is refused.
 - **Main disk (UEFI only, experimental)** — copies the ISO to `C:\AetherOS\aetheros.iso`, adds GRUB files to the EFI System Partition and creates a temporary Windows Boot Manager entry. Partitions are not changed. On reboot the AetherOS installer starts automatically; the user confirms the target disk inside the installer, and First Boot Setup runs on the first login of the installed system. An **Remove prepared boot environment** action removes the entry and added files.
 

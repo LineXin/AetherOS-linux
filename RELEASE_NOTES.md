@@ -22,6 +22,12 @@ AetherOS 2.1.0 desktop editions and features are preserved.
   with a clear message if the desktop session refuses the restart.
 - The engine copies AetherStore, First Boot Setup, their helpers, desktop
   entries and sudoers files to online-installed systems.
+- **Network** page: the installer can now connect to Wi-Fi (scan, hidden
+  network name and password) and to Ethernet (DHCP) from the wizard, through
+  the restricted helper `/usr/local/sbin/aetheros-network-ctl` and
+  `/etc/sudoers.d/aetheros-network`. Live sessions enable NetworkManager and
+  let it manage all interfaces. The Internet check runs automatically after a
+  connection succeeds.
 - The wizard keeps all earlier functions: language and time zone, keyboard,
   nine desktops, disk setup, Clean/Dual Boot/Manual modes, offline and online
   installation, progress, logs, cancellation and the explicit destructive
@@ -62,6 +68,15 @@ AetherOS 2.1.0 desktop editions and features are preserved.
   launcher) for Windows 10/11. No extra runtime is required. The release also
   ships the compiled 64-bit `AetherDeploy.exe` (built with PS2EXE in CI) and
   `AetherDeploy-2.2.0.zip` with both versions.
+- **Download from GitHub release:** on the Image step the user chooses a
+  desktop (XFCE, MATE, GNOME, Cinnamon, LXQt, i3, IceWM, Openbox, Fluxbox or
+  the Graphical Installer edition) and downloads the matching amd64 image from
+  the latest `LineXin/AetherOS-linux` GitHub release. Split `.part-NN` assets
+  are combined, `SHA256SUMS` is verified, files are saved to
+  `Downloads\AetherOS` and the download can be cancelled before any disk is
+  touched.
+- Material 3 inspired dark WPF theme: rounded cards, pill buttons, tonal
+  surfaces and the AetherOS orange accent.
 - ISO validation: mounts the ISO read-only and checks AetherOS live files,
   kernel/initrd names, squashfs and UEFI/BIOS boot files.
 - Hardware compatibility checks: Administrator, 64-bit Windows, UEFI or
@@ -89,6 +104,10 @@ AetherOS 2.1.0 desktop editions and features are preserved.
     and an overlay root, not only by `/run/live/medium`. An installed system no
     longer shows **Install System** in Welcome and First Boot Setup starts on
     the installed system.
+  - Aether Installer: the **Network** page used to offer only a connection
+    check, so the Installer edition could not join Wi-Fi or bring up Ethernet.
+    It now has Wi-Fi scan/connect and Ethernet connect controls, and the live
+    image runs NetworkManager with all interfaces managed.
 - Legacy BIOS is handled by the additional-disk method; main-disk preparation
   refuses Legacy BIOS with a clear message.
 - The core logic is tested on `windows-latest` in CI. Real disk writes and the

@@ -122,6 +122,40 @@ Assert-True (-not (Test-AetherDeployChecksPassed -Checks $checks)) "Main-disk pr
 $checks = Test-AetherDeployCompatibility -Hardware $hw -Iso (New-TestIso -Valid $false) -Mode "AdditionalDisk" -TargetDisk 1
 Assert-True (-not (Test-AetherDeployChecksPassed -Checks $checks)) "Refuses an image that is not AetherOS"
 
+# --- GitHub release download plan ---
+$releaseJson = @'
+{
+  "tag_name": "v2.2.0",
+  "assets": [
+    { "name": "AetherOS-2.2.0-amd64-XFCE.iso", "browser_download_url": "https://example.invalid/xfce.iso", "size": 1500000000 },
+    { "name": "AetherOS-2.2.0-amd64-MATE.iso.part-02", "browser_download_url": "https://example.invalid/mate.part-02", "size": 500000000 },
+    { "name": "AetherOS-2.2.0-amd64-MATE.iso.part-01", "browser_download_url": "https://example.invalid/mate.part-01", "size": 1000000000 },
+    { "name": "AetherOS-2.2.0-arm64-XFCE.iso", "browser_download_url": "https://example.invalid/arm.iso", "size": 1400000000 },
+    { "name": "SHA256SUMS", "browser_download_url": "https://example.invalid/SHA256SUMS", "size": 2000 }
+  ]
+}
+'@
+$release = $releaseJson | ConvertFrom-Json
+$plan = Get-AetherDeployReleaseDownloadPlan -Release $release -Edition "XFCE" -Arch "amd64"
+Assert-True ($plan.IsoName -eq "AetherOS-2.2.0-amd64-XFCE.iso") "Plan picks the matching amd64 desktop image"
+Assert-True (-not $plan.IsSplit -and @($plan.Parts).Count -eq 1) "A single-file image is not split"
+Assert-True ($plan.ChecksumsUrl -eq "https://example.invalid/SHA256SUMS") "Plan finds SHA256SUMS in the release"
+$matePlan = Get-AetherDeployReleaseDownloadPlan -Release $release -Edition "mate" -Arch "amd64"
+Assert-True ($matePlan.IsSplit -and @($matePlan.Parts).Count -eq 2) "Split image parts are detected"
+Assert-True ($matePlan.Parts[0].Name -eq "AetherOS-2.2.0-amd64-MATE.iso.part-01") "Split parts are ordered by part number"
+Assert-True ($matePlan.SizeBytes -eq 1500000000) "Plan sums the size of all parts"
+$failedPlan = $false
+try { Get-AetherDeployReleaseDownloadPlan -Release $release -Edition "GNOME" -Arch "amd64" | Out-Null } catch { $failedPlan = $true }
+Assert-True $failedPlan "Plan rejects a desktop that is not in the release"
+$choices = @(Get-AetherDeployDesktopChoices)
+$editions = @($choices | ForEach-Object { $_.Edition })
+Assert-True ($editions -contains "XFCE" -and $editions -contains "MATE") "Desktop choices include XFCE and MATE"
+$hashA = "a" * 64
+$checksum = Get-AetherDeployChecksumForFile -ChecksumText ("{0}  AetherOS-2.2.0-amd64-XFCE.iso`n" -f $hashA) -FileName "AetherOS-2.2.0-amd64-XFCE.iso"
+Assert-True ($checksum -eq $hashA) "Checksum lookup finds the image hash"
+$missing = Get-AetherDeployChecksumForFile -ChecksumText ("{0}  other.iso`n" -f ("b" * 64)) -FileName "AetherOS-2.2.0-amd64-XFCE.iso"
+Assert-True ($missing -eq "") "Checksum lookup returns empty for an unknown file"
+
 Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue
 Remove-Item -LiteralPath $badTemp -Recurse -Force -ErrorAction SilentlyContinue
 

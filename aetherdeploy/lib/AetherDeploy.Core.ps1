@@ -608,3 +608,272 @@ function Remove-AetherDeployEnvironment {
     Write-Log "The prepared boot entry and GRUB files were removed. Windows was not changed."
     return $true
 }
+
+# ---------------------------------------------------------------------------
+# GitHub release downloads.
+# ---------------------------------------------------------------------------
+
+$script:AetherDeployReleaseApiUrl = "https://api.github.com/repos/LineXin/AetherOS-linux/releases/latest"
+$script:AetherDeployReleasePageUrl = "https://github.com/LineXin/AetherOS-linux/releases/latest"
+
+function Get-AetherDeployDesktopChoices {
+    return @(
+        [pscustomobject]@{ Label = "XFCE (light, recommended)"; Edition = "XFCE" },
+        [pscustomobject]@{ Label = "MATE"; Edition = "MATE" },
+        [pscustomobject]@{ Label = "GNOME"; Edition = "GNOME" },
+        [pscustomobject]@{ Label = "Cinnamon"; Edition = "CINNAMON" },
+        [pscustomobject]@{ Label = "LXQt"; Edition = "LXQT" },
+        [pscustomobject]@{ Label = "i3"; Edition = "I3" },
+        [pscustomobject]@{ Label = "IceWM"; Edition = "ICEWM" },
+        [pscustomobject]@{ Label = "Openbox"; Edition = "OPENBOX" },
+        [pscustomobject]@{ Label = "Fluxbox"; Edition = "FLUXBOX" },
+        [pscustomobject]@{ Label = "Graphical Installer (small)"; Edition = "INSTALLER" }
+    )
+}
+
+function Get-AetherDeployReleaseDownloadPlan {
+    param(
+        [Parameter(Mandatory = $true)]$Release,
+        [Parameter(Mandatory = $true)][string]$Edition,
+        [string]$Arch = "amd64"
+    )
+    $editionCode = $Edition.Trim().ToUpperInvariant()
+    if ($editionCode -notmatch '^[A-Z0-9]+$') { throw "Invalid desktop edition: $Edition" }
+    $archCode = $Arch.Trim().ToLowerInvariant()
+    if ($archCode -notmatch '^[a-z0-9]+$') { throw "Invalid architecture: $Arch" }
+    $tag = [string]$Release.tag_name
+    if (-not $tag) { throw "The GitHub release has no tag name." }
+    $version = $tag.Trim()
+    if ($version.StartsWith("v") -or $version.StartsWith("V")) { $version = $version.Substring(1) }
+    if ($version -notmatch '^\d+(\.\d+)+$') { throw "Unexpected release tag: $tag" }
+    $isoName = "AetherOS-{0}-{1}-{2}.iso" -f $version, $archCode, $editionCode
+    $whole = $null
+    $parts = @()
+    $checksumsUrl = ""
+    $pattern = '^' + [regex]::Escape($isoName) + '\.part-(\d+)$'
+    foreach ($asset in @($Release.assets)) {
+        $name = [string]$asset.name
+        if (-not $name) { continue }
+        if ($name -ieq "SHA256SUMS") {
+            $checksumsUrl = [string]$asset.browser_download_url
+            continue
+        }
+        if ($name -ieq $isoName) {
+            $whole = [pscustomobject]@{ Name = $name; Url = [string]$asset.browser_download_url; Size = [long]$asset.size; PartIndex = 0 }
+            continue
+        }
+        if ($name -match $pattern) {
+            $partNumber = [int]$Matches[1]
+            $parts += [pscustomobject]@{ Name = $name; Url = [string]$asset.browser_download_url; Size = [long]$asset.size; PartIndex = $partNumber }
+        }
+    }
+    if ($whole) {
+        $list = @($whole)
+        $isSplit = $false
+    } elseif ($parts.Count -gt 0) {
+        $list = @($parts | Sort-Object PartIndex)
+        $isSplit = $true
+    } else {
+        throw ("The latest AetherOS release ({0}) does not contain the {1} image for {2}. Check the release page: {3}" -f $tag, $editionCode, $archCode, $script:AetherDeployReleasePageUrl)
+    }
+    $size = [long]0
+    foreach ($item in $list) { $size += [long]$item.Size }
+    return [pscustomobject]@{
+        Tag          = $tag
+        Version      = $version
+        Edition      = $editionCode
+        Arch         = $archCode
+        IsoName      = $isoName
+        IsSplit      = $isSplit
+        Parts        = $list
+        SizeBytes    = $size
+        ChecksumsUrl = $checksumsUrl
+    }
+}
+
+function Get-AetherDeployChecksumForFile {
+    param(
+        [AllowEmptyString()][string]$ChecksumText,
+        [Parameter(Mandatory = $true)][string]$FileName
+    )
+    if (-not $ChecksumText) { return "" }
+    foreach ($line in ($ChecksumText -split "`r?`n")) {
+        $entry = $line.Trim()
+        if (-not $entry) { continue }
+        if ($entry -match '^([0-9a-fA-F]{64})\s+\*?(.+)$') {
+            $hash = $Matches[1].ToLowerInvariant()
+            $name = $Matches[2].Trim()
+            if ($name -ieq $FileName) { return $hash }
+        }
+    }
+    return ""
+}
+
+function Get-AetherDeployLatestRelease {
+    param([string]$ApiUrl = $script:AetherDeployReleaseApiUrl)
+    try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch { }
+    $headers = @{ "User-Agent" = "AetherDeploy"; "Accept" = "application/vnd.github+json" }
+    return (Invoke-RestMethod -Uri $ApiUrl -Headers $headers -TimeoutSec 60 -ErrorAction Stop)
+}
+
+function Save-AetherDeployUrlToFile {
+    param(
+        [Parameter(Mandatory = $true)][string]$Url,
+        [Parameter(Mandatory = $true)][string]$Path,
+        [scriptblock]$OnWritten = $null
+    )
+    try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch { }
+    $request = [System.Net.WebRequest]::Create($Url)
+    $request.UserAgent = "AetherDeploy"
+    $request.AllowAutoRedirect = $true
+    $request.Timeout = 60000
+    $request.ReadWriteTimeout = 300000
+    $response = $request.GetResponse()
+    try {
+        $stream = $response.GetResponseStream()
+        $file = [System.IO.File]::Create($Path)
+        try {
+            $buffer = New-Object byte[] (1024 * 1024)
+            [long]$written = 0
+            while (($read = $stream.Read($buffer, 0, $buffer.Length)) -gt 0) {
+                $file.Write($buffer, 0, $read)
+                $written += $read
+                if ($OnWritten) { & $OnWritten $written }
+            }
+        } finally {
+            $file.Dispose()
+            $stream.Dispose()
+        }
+    } finally {
+        $response.Close()
+    }
+}
+
+function Save-AetherDeployIsoDownload {
+    param(
+        [Parameter(Mandatory = $true)][string]$Edition,
+        [string]$DestinationDirectory = "",
+        [string]$Arch = "amd64",
+        [string]$ApiUrl = "",
+        [scriptblock]$OnLog = $null,
+        [scriptblock]$OnProgress = $null
+    )
+    function Write-DlLog([string]$text) {
+        if ($OnLog) { & $OnLog $text }
+    }
+    if (-not $ApiUrl) { $ApiUrl = $script:AetherDeployReleaseApiUrl }
+    if (-not $DestinationDirectory) {
+        $userProfile = $env:USERPROFILE
+        if (-not $userProfile) { $userProfile = [Environment]::GetFolderPath("UserProfile") }
+        $DestinationDirectory = Join-Path $userProfile "Downloads\AetherOS"
+    }
+    if (-not (Test-Path -LiteralPath $DestinationDirectory)) {
+        New-Item -ItemType Directory -Path $DestinationDirectory -Force | Out-Null
+    }
+    Get-ChildItem -LiteralPath $DestinationDirectory -Directory -Filter ".download-*" -ErrorAction SilentlyContinue |
+        Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+
+    Write-DlLog "Reading the latest AetherOS release from GitHub..."
+    $release = Get-AetherDeployLatestRelease -ApiUrl $ApiUrl
+    $plan = Get-AetherDeployReleaseDownloadPlan -Release $release -Edition $Edition -Arch $Arch
+    $finalPath = Join-Path $DestinationDirectory $plan.IsoName
+    $downloadDir = Join-Path $DestinationDirectory (".download-" + [guid]::NewGuid().ToString("N"))
+    New-Item -ItemType Directory -Path $downloadDir -Force | Out-Null
+    $tempFinal = Join-Path $downloadDir $plan.IsoName
+    try {
+        $totalBytes = [long]$plan.SizeBytes
+        Write-DlLog ("Downloading {0} (AetherOS {1}, {2} edition, {3} MB)..." -f $plan.IsoName, $plan.Version, $plan.Edition, [math]::Round($totalBytes / 1MB, 1))
+        if ($plan.IsSplit) {
+            $partPaths = @()
+            [long]$doneBytes = 0
+            $index = 0
+            foreach ($part in @($plan.Parts)) {
+                $index++
+                $partPath = Join-Path $downloadDir ([System.IO.Path]::GetFileName([string]$part.Name))
+                Write-DlLog ("Downloading part {0} of {1}: {2}" -f $index, @($plan.Parts).Count, $part.Name)
+                $baseBytes = $doneBytes
+                $partSize = [long]$part.Size
+                $progress = {
+                    param($written)
+                    if ($OnProgress) { & $OnProgress ($baseBytes + [long]$written) $totalBytes }
+                }
+                Save-AetherDeployUrlToFile -Url ([string]$part.Url) -Path $partPath -OnWritten $progress
+                $actualPart = (Get-Item -LiteralPath $partPath).Length
+                if ($partSize -gt 0 -and $actualPart -ne $partSize) {
+                    throw ("The download of {0} is incomplete: {1} of {2} bytes." -f $part.Name, $actualPart, $partSize)
+                }
+                $doneBytes += $actualPart
+                $partPaths += $partPath
+            }
+            Write-DlLog "Combining the downloaded parts..."
+            $outStream = [System.IO.File]::Create($tempFinal)
+            try {
+                foreach ($partPath in $partPaths) {
+                    $inStream = [System.IO.File]::OpenRead($partPath)
+                    try { $inStream.CopyTo($outStream, 4 * 1024 * 1024) } finally { $inStream.Dispose() }
+                }
+            } finally {
+                $outStream.Dispose()
+            }
+            foreach ($partPath in $partPaths) { Remove-Item -LiteralPath $partPath -Force -ErrorAction SilentlyContinue }
+        } else {
+            $single = @($plan.Parts)[0]
+            $progress = {
+                param($written)
+                if ($OnProgress) { & $OnProgress ([long]$written) $totalBytes }
+            }
+            Save-AetherDeployUrlToFile -Url ([string]$single.Url) -Path $tempFinal -OnWritten $progress
+            $actual = (Get-Item -LiteralPath $tempFinal).Length
+            if ([long]$single.Size -gt 0 -and $actual -ne [long]$single.Size) {
+                throw ("The downloaded file is incomplete: {0} of {1} bytes." -f $actual, $single.Size)
+            }
+        }
+
+        if ($totalBytes -gt 0) {
+            $actualIso = (Get-Item -LiteralPath $tempFinal).Length
+            if ($actualIso -ne $totalBytes) {
+                throw ("The downloaded image has an unexpected size: {0} of {1} bytes." -f $actualIso, $totalBytes)
+            }
+        }
+
+        $expected = ""
+        if ($plan.ChecksumsUrl) {
+            $checksumsPath = Join-Path $downloadDir "SHA256SUMS"
+            Write-DlLog "Downloading SHA256SUMS..."
+            try {
+                Save-AetherDeployUrlToFile -Url ([string]$plan.ChecksumsUrl) -Path $checksumsPath
+                $checksumText = Get-Content -LiteralPath $checksumsPath -Raw -ErrorAction Stop
+                $expected = Get-AetherDeployChecksumForFile -ChecksumText $checksumText -FileName ([string]$plan.IsoName)
+            } catch {
+                Write-DlLog ("Could not download SHA256SUMS: {0}" -f $_.Exception.Message)
+            }
+        }
+        if ($expected) {
+            Write-DlLog "Checking the SHA256 checksum..."
+            $actualHash = (Get-FileHash -LiteralPath $tempFinal -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actualHash -ne $expected) {
+                throw ("SHA256 checksum mismatch: expected {0}, got {1}." -f $expected, $actualHash)
+            }
+            Write-DlLog "SHA256 checksum verified."
+        } else {
+            Write-DlLog "SHA256SUMS does not list this image; the checksum was not verified."
+        }
+
+        if (Test-Path -LiteralPath $finalPath) {
+            Remove-Item -LiteralPath $finalPath -Force
+        }
+        Move-Item -LiteralPath $tempFinal -Destination $finalPath
+        $finalSize = (Get-Item -LiteralPath $finalPath).Length
+        if ($OnProgress -and $totalBytes -gt 0) { & $OnProgress $totalBytes $totalBytes }
+        Write-DlLog ("Saved {0} ({1} MB)" -f $finalPath, [math]::Round($finalSize / 1MB, 1))
+        return [pscustomobject]@{
+            IsoPath   = $finalPath
+            IsoName   = $plan.IsoName
+            Version   = $plan.Version
+            Edition   = $plan.Edition
+            SizeBytes = $finalSize
+        }
+    } finally {
+        Remove-Item -LiteralPath $downloadDir -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}

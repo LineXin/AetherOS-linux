@@ -1,0 +1,3 @@
+# Aether Installer uses this restricted helper to connect Wi-Fi or Ethernet
+# from the live installer session. The helper validates every argument.
+%sudo ALL=(root) NOPASSWD: /usr/local/sbin/aetheros-network-ctl *

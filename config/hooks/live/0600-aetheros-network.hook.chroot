@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+# Let NetworkManager manage every interface in live sessions (including the
+# graphical installer edition), so the installer can connect Wi-Fi and Ethernet.
+install -d -m 0755 /etc/NetworkManager/conf.d
+cat > /etc/NetworkManager/conf.d/90-aetheros.conf <<'EOF'
+[main]
+plugins=keyfile
+[ifupdown]
+managed=true
+[device]
+wifi.scan-rand-mac-address=no
+EOF
+chmod 0644 /etc/NetworkManager/conf.d/90-aetheros.conf
+if command -v systemctl >/dev/null 2>&1; then
+    systemctl unmask NetworkManager.service >/dev/null 2>&1 || true
+    systemctl enable NetworkManager.service >/dev/null 2>&1 || true
+fi

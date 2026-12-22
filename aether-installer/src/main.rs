@@ -126,6 +126,86 @@ fn text_entry(page: &GtkBox, title: &str, placeholder: &str) -> Entry {
     entry
 }
 
+const NETWORK_HELPER: &str = "/usr/local/sbin/aetheros-network-ctl";
+
+fn run_network_helper(args: &[&str]) -> Result<String, String> {
+    let output = Command::new("sudo")
+        .arg("-n")
+        .arg(NETWORK_HELPER)
+        .args(args)
+        .output()
+        .map_err(|error| format!("Could not start the network helper: {error}"))?;
+    let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+    if output.status.success() {
+        Ok(stdout)
+    } else if !stderr.is_empty() {
+        Err(stderr)
+    } else if !stdout.is_empty() {
+        Err(stdout)
+    } else {
+        Err(String::from(
+            "NetworkManager could not complete the request. Check that Wi-Fi is enabled and try again.",
+        ))
+    }
+}
+
+fn run_connection_check(status: Label, button: Button) {
+    button.set_sensitive(false);
+    status.set_text("Checking the connection…");
+    let (tx, rx) = mpsc::channel::<bool>();
+    thread::spawn(move || {
+        let online = Command::new("curl")
+            .args(["-fsSI", "--max-time", "5", "https://deb.debian.org/debian/"])
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false);
+        let _ = tx.send(online);
+    });
+    gtk::glib::timeout_add_local(Duration::from_millis(100), move || {
+        match rx.try_recv() {
+            Ok(true) => {
+                status.set_text("Internet connection detected.");
+                button.set_sensitive(true);
+                gtk::glib::ControlFlow::Break
+            }
+            Ok(false) => {
+                status.set_text("No internet connection detected. You can continue, but the installer cannot download the base system.");
+                button.set_sensitive(true);
+                gtk::glib::ControlFlow::Break
+            }
+            Err(mpsc::TryRecvError::Empty) => gtk::glib::ControlFlow::Continue,
+            Err(mpsc::TryRecvError::Disconnected) => {
+                status.set_text("The connection check could not be completed.");
+                button.set_sensitive(true);
+                gtk::glib::ControlFlow::Break
+            }
+        }
+    });
+}
+
+fn scan_wifi_networks() -> Result<Vec<(String, u32)>, String> {
+    let output = run_network_helper(&["wifi-list"])?;
+    let mut networks = BTreeMap::<String, u32>::new();
+    for line in output.lines() {
+        let Some((raw_ssid, raw_signal)) = line.rsplit_once(':') else {
+            continue;
+        };
+        let signal = raw_signal.trim().parse::<u32>().unwrap_or(0).min(100);
+        let ssid = raw_ssid.replace("\\:", ":").replace("\\\\", "\\").trim().to_string();
+        if ssid.is_empty() {
+            continue;
+        }
+        let entry = networks.entry(ssid).or_insert(0);
+        if signal > *entry {
+            *entry = signal;
+        }
+    }
+    let mut list: Vec<(String, u32)> = networks.into_iter().collect();
+    list.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    Ok(list)
+}
+
 fn available_locales() -> Vec<(String, String)> {
     let mut locales = BTreeMap::<String, String>::new();
     if let Ok(contents) = std::fs::read_to_string("/usr/share/i18n/SUPPORTED") {
@@ -774,56 +854,199 @@ fn build_ui(app: &Application) {
     about.append(&about_card);
     stack.add_named(&about, Some(PAGES[6]));
 
-    // 08 — Network check. The check itself runs off the GTK main thread.
+    // 08 — Network check and connection setup. All network commands run off
+    // the GTK main thread through the restricted helper.
     let network = page_box(
         "Internet connection",
-        "An internet connection downloads a fresh Debian base. Without internet, the installer can copy the selected desktop from this live ISO when the required components are available.",
+        "Connect to Wi-Fi or Ethernet to download a fresh Debian base. Without internet, the installer can copy the selected desktop from this live ISO when the required components are available.",
     );
     let network_card = GtkBox::new(Orientation::Vertical, 12);
     network_card.add_css_class("surface-card");
     let network_status = paragraph("Connection has not been checked yet.");
     network_status.add_css_class("status-message");
+    network_card.append(&network_status);
+
+    let wifi_row = GtkBox::new(Orientation::Horizontal, 8);
+    let wifi_combo = ComboBoxText::new();
+    wifi_combo.add_css_class("field-input");
+    wifi_combo.set_hexpand(true);
+    let scan_wifi = Button::with_label("Scan Wi-Fi");
+    scan_wifi.add_css_class("secondary-action");
+    wifi_row.append(&wifi_combo);
+    wifi_row.append(&scan_wifi);
+    network_card.append(&field_label("Wi-Fi networks"));
+    network_card.append(&wifi_row);
+
+    let wifi_ssid = Entry::new();
+    wifi_ssid.add_css_class("field-input");
+    wifi_ssid.set_hexpand(true);
+    wifi_ssid.set_placeholder_text(Some("Type a network name for a hidden Wi-Fi"));
+    network_card.append(&field_label("Wi-Fi network name (optional)"));
+    network_card.append(&wifi_ssid);
+
+    let wifi_password = PasswordEntry::new();
+    wifi_password.add_css_class("field-input");
+    wifi_password.set_placeholder_text(Some("Wi-Fi password"));
+    network_card.append(&field_label("Wi-Fi password"));
+    network_card.append(&wifi_password);
+
+    let wifi_buttons = GtkBox::new(Orientation::Horizontal, 8);
+    let wifi_connect = Button::with_label("Connect to Wi-Fi");
+    wifi_connect.add_css_class("primary-action");
     let check_network = Button::with_label("Check connection");
     check_network.add_css_class("secondary-action");
-    network_card.append(&network_status);
-    network_card.append(&check_network);
+    wifi_buttons.append(&wifi_connect);
+    wifi_buttons.append(&check_network);
+    network_card.append(&wifi_buttons);
+
+    let ethernet_connect = Button::with_label("Connect by Ethernet (DHCP)");
+    ethernet_connect.add_css_class("secondary-action");
+    ethernet_connect.set_halign(gtk::Align::Start);
+    network_card.append(&ethernet_connect);
     network.append(&network_card);
-    let network_status_for_click = network_status.clone();
-    let network_button_for_click = check_network.clone();
-    check_network.connect_clicked(move |_| {
-        network_button_for_click.set_sensitive(false);
-        network_status_for_click.set_text("Checking the connection…");
-        let (tx, rx) = mpsc::channel::<bool>();
+
+    let scan_combo = wifi_combo.clone();
+    let scan_button = scan_wifi.clone();
+    let scan_status = network_status.clone();
+    scan_wifi.connect_clicked(move |_| {
+        scan_button.set_sensitive(false);
+        scan_status.set_text("Scanning for Wi-Fi networks…");
+        let (tx, rx) = mpsc::channel::<Result<Vec<(String, u32)>, String>>();
         thread::spawn(move || {
-            let online = Command::new("curl")
-                .args(["-fsSI", "--max-time", "5", "https://deb.debian.org/debian/"])
-                .status()
-                .map(|s| s.success())
-                .unwrap_or(false);
-            let _ = tx.send(online);
+            let _ = tx.send(scan_wifi_networks());
         });
-        let status_label = network_status_for_click.clone();
-        let button = network_button_for_click.clone();
-        gtk::glib::timeout_add_local(Duration::from_millis(100), move || {
+        let combo = scan_combo.clone();
+        let status = scan_status.clone();
+        let button = scan_button.clone();
+        gtk::glib::timeout_add_local(Duration::from_millis(150), move || {
             match rx.try_recv() {
-                Ok(true) => {
-                    status_label.set_text("Internet connection detected.");
+                Ok(Ok(networks)) => {
+                    combo.remove_all();
+                    if networks.is_empty() {
+                        status.set_text("No Wi-Fi networks were found. Check that Wi-Fi is enabled and that the adapter is supported.");
+                    } else {
+                        for (ssid, signal) in &networks {
+                            combo.append(Some(ssid.as_str()), &format!("{ssid}  ({signal}%)"));
+                        }
+                        combo.set_active(Some(0));
+                        status.set_text("Choose a Wi-Fi network, enter its password and select Connect to Wi-Fi.");
+                    }
                     button.set_sensitive(true);
                     gtk::glib::ControlFlow::Break
                 }
-                Ok(false) => {
-                    status_label.set_text("No internet connection detected. You can continue, but the installer cannot download the base system.");
+                Ok(Err(error)) => {
+                    status.set_text(&error);
                     button.set_sensitive(true);
                     gtk::glib::ControlFlow::Break
                 }
                 Err(mpsc::TryRecvError::Empty) => gtk::glib::ControlFlow::Continue,
                 Err(mpsc::TryRecvError::Disconnected) => {
-                    status_label.set_text("The connection check could not be completed.");
+                    status.set_text("The Wi-Fi scan could not be completed.");
                     button.set_sensitive(true);
                     gtk::glib::ControlFlow::Break
                 }
             }
         });
+    });
+
+    let connect_combo = wifi_combo.clone();
+    let connect_ssid = wifi_ssid.clone();
+    let connect_password = wifi_password.clone();
+    let connect_button = wifi_connect.clone();
+    let connect_status = network_status.clone();
+    let connect_check_button = check_network.clone();
+    wifi_connect.connect_clicked(move |_| {
+        let typed = connect_ssid.text().trim().to_string();
+        let ssid = if typed.is_empty() {
+            connect_combo
+                .active_id()
+                .map(|id| id.to_string())
+                .unwrap_or_default()
+        } else {
+            typed
+        };
+        if ssid.is_empty() {
+            connect_status.set_text("Scan for Wi-Fi networks and choose one, or type the network name.");
+            return;
+        }
+        let password = connect_password.text().to_string();
+        connect_button.set_sensitive(false);
+        connect_status.set_text(&format!("Connecting to Wi-Fi network “{ssid}”…"));
+        let (tx, rx) = mpsc::channel::<Result<String, String>>();
+        thread::spawn(move || {
+            let result = if password.is_empty() {
+                run_network_helper(&["wifi-connect", ssid.as_str()])
+            } else {
+                run_network_helper(&["wifi-connect", ssid.as_str(), password.as_str()])
+            };
+            let _ = tx.send(result);
+        });
+        let status = connect_status.clone();
+        let button = connect_button.clone();
+        let check_button = connect_check_button.clone();
+        gtk::glib::timeout_add_local(Duration::from_millis(150), move || {
+            match rx.try_recv() {
+                Ok(Ok(_)) => {
+                    button.set_sensitive(true);
+                    status.set_text("Connected. Checking internet access…");
+                    run_connection_check(status.clone(), check_button.clone());
+                    gtk::glib::ControlFlow::Break
+                }
+                Ok(Err(error)) => {
+                    status.set_text(&error);
+                    button.set_sensitive(true);
+                    gtk::glib::ControlFlow::Break
+                }
+                Err(mpsc::TryRecvError::Empty) => gtk::glib::ControlFlow::Continue,
+                Err(mpsc::TryRecvError::Disconnected) => {
+                    status.set_text("The Wi-Fi connection request could not be completed.");
+                    button.set_sensitive(true);
+                    gtk::glib::ControlFlow::Break
+                }
+            }
+        });
+    });
+
+    let eth_button = ethernet_connect.clone();
+    let eth_status = network_status.clone();
+    let eth_check_button = check_network.clone();
+    ethernet_connect.connect_clicked(move |_| {
+        eth_button.set_sensitive(false);
+        eth_status.set_text("Connecting by Ethernet…");
+        let (tx, rx) = mpsc::channel::<Result<String, String>>();
+        thread::spawn(move || {
+            let _ = tx.send(run_network_helper(&["ethernet-connect"]));
+        });
+        let status = eth_status.clone();
+        let button = eth_button.clone();
+        let check_button = eth_check_button.clone();
+        gtk::glib::timeout_add_local(Duration::from_millis(150), move || {
+            match rx.try_recv() {
+                Ok(Ok(_)) => {
+                    button.set_sensitive(true);
+                    status.set_text("Ethernet connected. Checking internet access…");
+                    run_connection_check(status.clone(), check_button.clone());
+                    gtk::glib::ControlFlow::Break
+                }
+                Ok(Err(error)) => {
+                    status.set_text(&error);
+                    button.set_sensitive(true);
+                    gtk::glib::ControlFlow::Break
+                }
+                Err(mpsc::TryRecvError::Empty) => gtk::glib::ControlFlow::Continue,
+                Err(mpsc::TryRecvError::Disconnected) => {
+                    status.set_text("The Ethernet connection request could not be completed.");
+                    button.set_sensitive(true);
+                    gtk::glib::ControlFlow::Break
+                }
+            }
+        });
+    });
+
+    let check_status = network_status.clone();
+    let check_button = check_network.clone();
+    check_network.connect_clicked(move |_| {
+        run_connection_check(check_status.clone(), check_button.clone());
     });
     stack.add_named(&network, Some(PAGES[7]));
 

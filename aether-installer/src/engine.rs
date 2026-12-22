@@ -674,6 +674,7 @@ fn install_aetheros_assets() -> Result<(), String> {
         "/usr/local/bin/aetheros-update",
         "/usr/local/sbin/aetherstore-ctl",
         "/usr/local/sbin/aetheros-firstboot-ctl",
+        "/usr/local/sbin/aetheros-network-ctl",
         "/usr/local/sbin/aetheros-tune",
         "/usr/local/sbin/aetheros-netinstall",
         "/usr/local/sbin/aetheros-postinstall",

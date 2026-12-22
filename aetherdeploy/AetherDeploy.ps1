@@ -1,7 +1,7 @@
 #requires -Version 5.1
 <#
     AetherDeploy - install AetherOS from Windows without a USB stick.
-    GUI: WPF. Core logic: lib\AetherDeploy.Core.ps1.
+    GUI: WPF with a Material 3 inspired dark theme. Core logic: lib\AetherDeploy.Core.ps1.
     Worker mode (-WorkerAction) runs destructive or long operations in a child
     process so the window stays responsive and progress can be shown.
     All text in this file is ASCII so Windows PowerShell 5.1 reads it correctly.
@@ -11,7 +11,9 @@ param(
     [string]$IsoPath = "",
     [int]$DiskNumber = -1,
     [string]$LogPath = "",
-    [string]$ProgressPath = ""
+    [string]$ProgressPath = "",
+    [string]$Desktop = "",
+    [string]$DestinationDirectory = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -81,6 +83,25 @@ if ($WorkerAction) {
             $removed = Remove-AetherDeployEnvironment -OnLog $onLog
             if ($removed) { exit 0 } else { Write-WorkerLog -Path $LogPath -Text "No prepared environment was found."; exit 0 }
         }
+        elseif ($WorkerAction -eq "DownloadIso") {
+            if (-not $Desktop) { throw "DownloadIso needs Desktop." }
+            $progress = {
+                param($written, $total)
+                if ($ProgressPath -and $total -gt 0) {
+                    $percent = [int][math]::Floor(($written * 100.0) / $total)
+                    if ($percent -gt 100) { $percent = 100 }
+                    Set-Content -LiteralPath $ProgressPath -Value ("PROGRESS:{0}" -f $percent) -Encoding ASCII -ErrorAction SilentlyContinue
+                }
+            }
+            $onLog = { param($line) Write-WorkerLog -Path $LogPath -Text $line }
+            $destination = $DestinationDirectory
+            $result = Save-AetherDeployIsoDownload -Edition $Desktop -DestinationDirectory $destination -OnLog $onLog -OnProgress $progress
+            if ($ProgressPath) {
+                Set-Content -LiteralPath $ProgressPath -Value @("PROGRESS:100", ("ISO:{0}" -f $result.IsoPath)) -Encoding ASCII -ErrorAction SilentlyContinue
+            }
+            Write-WorkerLog -Path $LogPath -Text ("Downloaded {0}" -f $result.IsoPath)
+            exit 0
+        }
         else {
             throw ("Unknown worker action: {0}" -f $WorkerAction)
         }
@@ -116,48 +137,155 @@ if (-not (Test-AetherDeployAdministrator)) {
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="AetherDeploy - AetherOS Installer for Windows"
-        Width="940" Height="740" MinWidth="880" MinHeight="680"
-        WindowStartupLocation="CenterScreen" Background="#11161b" Foreground="#f3eee9"
+        Width="960" Height="820" MinWidth="880" MinHeight="720"
+        WindowStartupLocation="CenterScreen" Background="#131110" Foreground="#EAE1DC"
         FontFamily="Segoe UI" FontSize="13">
   <Window.Resources>
-    <Style TargetType="Button">
-      <Setter Property="Background" Value="#222a31"/>
-      <Setter Property="Foreground" Value="#f3eee9"/>
-      <Setter Property="BorderBrush" Value="#36414b"/>
+    <Style x:Key="M3BaseButton" TargetType="Button">
+      <Setter Property="Foreground" Value="#EAE1DC"/>
+      <Setter Property="Background" Value="#2A2623"/>
+      <Setter Property="BorderBrush" Value="#4A423E"/>
       <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="Padding" Value="14,8"/>
-      <Setter Property="Margin" Value="6,0,0,0"/>
+      <Setter Property="Padding" Value="20,10"/>
+      <Setter Property="MinHeight" Value="40"/>
+      <Setter Property="Margin" Value="8,0,0,0"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Surface" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="20" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Surface" Property="Opacity" Value="0.9"/>
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="Surface" Property="Opacity" Value="0.78"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="Surface" Property="Opacity" Value="0.38"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
     </Style>
-    <Style x:Key="AccentButton" TargetType="Button">
-      <Setter Property="Background" Value="#e96f4b"/>
-      <Setter Property="Foreground" Value="#ffffff"/>
+    <Style TargetType="Button" BasedOn="{StaticResource M3BaseButton}"/>
+    <Style x:Key="AccentButton" TargetType="Button" BasedOn="{StaticResource M3BaseButton}">
+      <Setter Property="Background" Value="#FFB59B"/>
+      <Setter Property="Foreground" Value="#4A1808"/>
       <Setter Property="BorderThickness" Value="0"/>
-      <Setter Property="Padding" Value="16,8"/>
-      <Setter Property="Margin" Value="6,0,0,0"/>
       <Setter Property="FontWeight" Value="Bold"/>
-      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style x:Key="TonalButton" TargetType="Button" BasedOn="{StaticResource M3BaseButton}">
+      <Setter Property="Background" Value="#4A3F3A"/>
+      <Setter Property="Foreground" Value="#F2DFD8"/>
+      <Setter Property="BorderThickness" Value="0"/>
     </Style>
     <Style TargetType="TextBox">
-      <Setter Property="Background" Value="#161b26"/>
-      <Setter Property="Foreground" Value="#f3eee9"/>
-      <Setter Property="BorderBrush" Value="#36414b"/>
+      <Setter Property="Background" Value="#2A2623"/>
+      <Setter Property="Foreground" Value="#EAE1DC"/>
+      <Setter Property="BorderBrush" Value="#4A423E"/>
       <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="Padding" Value="8,6"/>
+      <Setter Property="Padding" Value="14,10"/>
+      <Setter Property="CaretBrush" Value="#FFB59B"/>
+      <Setter Property="SelectionBrush" Value="#7A3419"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="TextBox">
+            <Border x:Name="FieldSurface" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="12" Padding="{TemplateBinding Padding}">
+              <ScrollViewer x:Name="PART_ContentHost" Focusable="False" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="FieldSurface" Property="BorderBrush" Value="#FFB59B"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="LogBox" TargetType="TextBox">
+      <Setter Property="Background" Value="#1B1917"/>
+      <Setter Property="Foreground" Value="#EAE1DC"/>
+      <Setter Property="BorderBrush" Value="#3A3430"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Padding" Value="12,10"/>
+      <Setter Property="FontFamily" Value="Consolas"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="TextBox">
+            <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="12" Padding="{TemplateBinding Padding}">
+              <ScrollViewer x:Name="PART_ContentHost" Focusable="False" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"/>
+            </Border>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
     </Style>
     <Style TargetType="ComboBox">
-      <Setter Property="Padding" Value="8,6"/>
-      <Setter Property="Margin" Value="0,6,0,6"/>
+      <Setter Property="Foreground" Value="#EAE1DC"/>
+      <Setter Property="Background" Value="#2A2623"/>
+      <Setter Property="BorderBrush" Value="#4A423E"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Padding" Value="12,8"/>
+      <Setter Property="MinHeight" Value="42"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Margin" Value="0,4,0,4"/>
     </Style>
     <Style TargetType="CheckBox">
-      <Setter Property="Foreground" Value="#f3eee9"/>
-      <Setter Property="Margin" Value="0,8,0,4"/>
+      <Setter Property="Foreground" Value="#EAE1DC"/>
+      <Setter Property="Margin" Value="0,12,0,4"/>
     </Style>
     <Style TargetType="RadioButton">
-      <Setter Property="Foreground" Value="#f3eee9"/>
-      <Setter Property="Margin" Value="0,8,0,4"/>
+      <Setter Property="Foreground" Value="#EAE1DC"/>
+      <Setter Property="Margin" Value="0,10,0,4"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style TargetType="ProgressBar">
+      <Setter Property="Height" Value="10"/>
+      <Setter Property="Foreground" Value="#FFB59B"/>
+      <Setter Property="Background" Value="#3A3430"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ProgressBar">
+            <Grid>
+              <Border x:Name="PART_Track" Background="{TemplateBinding Background}" CornerRadius="5"/>
+              <Border x:Name="PART_Indicator" Background="{TemplateBinding Foreground}" CornerRadius="5" HorizontalAlignment="Left"/>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
     </Style>
     <Style TargetType="TextBlock">
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style x:Key="Card" TargetType="Border">
+      <Setter Property="Background" Value="#1E1B19"/>
+      <Setter Property="BorderBrush" Value="#332E2B"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="20"/>
+      <Setter Property="Padding" Value="20"/>
+    </Style>
+    <Style x:Key="Caption" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="11"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="#C9B8B0"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style x:Key="BodyText" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="#D2C4BD"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style x:Key="PageTitle" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="26"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="#F5EDE8"/>
       <Setter Property="TextWrapping" Value="Wrap"/>
     </Style>
   </Window.Resources>
@@ -168,129 +296,153 @@ if (-not (Test-AetherDeployAdministrator)) {
       <RowDefinition Height="Auto"/>
     </Grid.RowDefinitions>
 
-    <Border Grid.Row="0" Background="#171d23" BorderBrush="#252e36" BorderThickness="0,0,0,1" Padding="20,12">
+    <Border Grid.Row="0" Background="#1B1917" BorderBrush="#332E2B" BorderThickness="0,0,0,1" Padding="28,18">
       <StackPanel Orientation="Horizontal">
-        <Border Background="#e96f4b" CornerRadius="12" Width="42" Height="42">
-          <TextBlock Text="A" FontSize="22" FontWeight="Black" Foreground="#ffffff" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        <Border Background="#FFB59B" CornerRadius="16" Width="48" Height="48">
+          <TextBlock Text="A" FontSize="24" FontWeight="Bold" Foreground="#3F1407" HorizontalAlignment="Center" VerticalAlignment="Center"/>
         </Border>
-        <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
-          <TextBlock Text="AetherDeploy" FontSize="18" FontWeight="Bold" Foreground="#fff6f0"/>
-          <TextBlock Text="AETHEROS INSTALLER FOR WINDOWS  -  PURE. FAST. REFINED." FontSize="10" Foreground="#89949e"/>
+        <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
+          <TextBlock Text="AetherDeploy" FontSize="20" FontWeight="SemiBold" Foreground="#F5EDE8"/>
+          <TextBlock Text="AETHEROS INSTALLER FOR WINDOWS" FontSize="11" FontWeight="SemiBold" Foreground="#C9B8B0"/>
         </StackPanel>
       </StackPanel>
     </Border>
 
-    <Grid Grid.Row="1" Margin="24,16,24,10">
+    <Grid Grid.Row="1" Margin="28,20,28,12">
       <StackPanel x:Name="PanelWelcome">
-        <TextBlock Text="Install AetherOS without a USB stick" FontSize="24" FontWeight="Bold" Foreground="#fff6f0"/>
-        <TextBlock Margin="0,10,0,0" Foreground="#c7d0df" Text="AetherDeploy prepares a bootable AetherOS installer on this Windows computer. Choose a method, review the checks and confirm before anything is written."/>
-        <Border Background="#171d23" BorderBrush="#252e36" BorderThickness="1" CornerRadius="10" Padding="16" Margin="0,18,0,0">
+        <TextBlock Style="{StaticResource PageTitle}" Text="Install AetherOS without a USB stick"/>
+        <TextBlock Margin="0,10,0,0" Style="{StaticResource BodyText}" Text="AetherDeploy prepares a bootable AetherOS installer on this Windows computer. Choose a method, review the checks and confirm before anything is written."/>
+        <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+          <Border Background="#2A2522" CornerRadius="14" Padding="12,6" Margin="0,0,8,0">
+            <TextBlock FontSize="11" Foreground="#E6DDD8" Text="No USB stick"/>
+          </Border>
+          <Border Background="#2A2522" CornerRadius="14" Padding="12,6" Margin="0,0,8,0">
+            <TextBlock FontSize="11" Foreground="#E6DDD8" Text="Windows stays intact"/>
+          </Border>
+          <Border Background="#2A2522" CornerRadius="14" Padding="12,6" Margin="0,0,8,0">
+            <TextBlock FontSize="11" Foreground="#E6DDD8" Text="Confirmation first"/>
+          </Border>
+        </StackPanel>
+        <Border Style="{StaticResource Card}" Margin="0,18,0,0">
           <StackPanel>
-            <TextBlock Text="THIS COMPUTER" FontSize="10" FontWeight="Bold" Foreground="#89949e"/>
-            <TextBlock x:Name="WelcomeSummary" Margin="0,8,0,0" Foreground="#e8ebf2"/>
+            <TextBlock Style="{StaticResource Caption}" Text="THIS COMPUTER"/>
+            <TextBlock x:Name="WelcomeSummary" Margin="0,10,0,0" Foreground="#EAE1DC"/>
           </StackPanel>
         </Border>
-        <Border Background="#171d23" BorderBrush="#252e36" BorderThickness="1" CornerRadius="10" Padding="16" Margin="0,12,0,0">
+        <Border Style="{StaticResource Card}" Margin="0,12,0,0">
           <StackPanel>
-            <TextBlock Text="TWO METHODS" FontSize="10" FontWeight="Bold" Foreground="#89949e"/>
-            <TextBlock Margin="0,8,0,0" Foreground="#e8ebf2" Text="1. Additional disk: writes the AetherOS image to a separate HDD or SSD. Windows on the other disk is not touched. Strong confirmation is required."/>
-            <TextBlock Margin="0,6,0,0" Foreground="#e8ebf2" Text="2. Main disk (UEFI only, experimental): copies the ISO to C:\AetherOS, adds a temporary boot entry and starts the AetherOS installer on the next restart. Partitions are not changed by AetherDeploy."/>
+            <TextBlock Style="{StaticResource Caption}" Text="TWO METHODS"/>
+            <TextBlock Margin="0,10,0,0" Style="{StaticResource BodyText}" Text="1. Additional disk: writes the AetherOS image to a separate HDD or SSD. Windows on the other disk is not touched. Strong confirmation is required."/>
+            <TextBlock Margin="0,8,0,0" Style="{StaticResource BodyText}" Text="2. Main disk (UEFI only, experimental): copies the ISO to C:\AetherOS, adds a temporary boot entry and starts the AetherOS installer on the next restart. Partitions are not changed by AetherDeploy."/>
           </StackPanel>
         </Border>
       </StackPanel>
 
       <StackPanel x:Name="PanelIso" Visibility="Collapsed">
-        <TextBlock Text="Select the AetherOS image" FontSize="24" FontWeight="Bold" Foreground="#fff6f0"/>
-        <TextBlock Margin="0,10,0,0" Foreground="#c7d0df" Text="Choose an AetherOS ISO file. AetherDeploy checks that it is an AetherOS live image with a kernel, initrd, filesystem.squashfs and the boot files for your firmware."/>
-        <TextBox x:Name="IsoPathBox" Margin="0,16,10,0" Height="34" VerticalContentAlignment="Center"/>
-        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+        <TextBlock Style="{StaticResource PageTitle}" Text="Select the AetherOS image"/>
+        <TextBlock Margin="0,10,0,0" Style="{StaticResource BodyText}" Text="Download an image from the official GitHub release, or choose an AetherOS ISO file that is already on this computer. AetherDeploy checks that it is an AetherOS live image with a kernel, initrd, filesystem.squashfs and the boot files for your firmware."/>
+        <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+          <StackPanel>
+            <TextBlock Style="{StaticResource Caption}" Text="DOWNLOAD FROM GITHUB RELEASE"/>
+            <TextBlock Margin="0,10,0,0" Style="{StaticResource BodyText}" Text="Choose a desktop and download the latest AetherOS image directly from the official GitHub release. The file is saved to your Downloads\AetherOS folder and its SHA256 checksum is verified."/>
+            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+              <ComboBox x:Name="DownloadDesktopCombo" Width="300" Margin="0"/>
+              <Button x:Name="DownloadButton" Content="Download image" Style="{StaticResource AccentButton}"/>
+            </StackPanel>
+            <TextBlock x:Name="DownloadHint" Margin="0,10,0,0" FontSize="11" Foreground="#A99B95" Text="Requires an internet connection. Source: github.com/LineXin/AetherOS-linux/releases"/>
+          </StackPanel>
+        </Border>
+        <TextBlock Style="{StaticResource Caption}" Margin="0,18,0,0" Text="OR SELECT A LOCAL IMAGE"/>
+        <TextBox x:Name="IsoPathBox" Margin="0,8,0,0" Height="42" VerticalContentAlignment="Center"/>
+        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
           <Button x:Name="BrowseIsoButton" Content="Browse..." Margin="0,0,0,0"/>
-          <Button x:Name="ValidateIsoButton" Content="Validate image"/>
+          <Button x:Name="ValidateIsoButton" Content="Validate image" Style="{StaticResource TonalButton}"/>
         </StackPanel>
-        <TextBox x:Name="IsoDetailsBox" Margin="0,14,0,0" Height="250" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="12"/>
+        <TextBox x:Name="IsoDetailsBox" Style="{StaticResource LogBox}" Margin="0,14,0,0" Height="190" IsReadOnly="True"/>
       </StackPanel>
 
       <StackPanel x:Name="PanelMode" Visibility="Collapsed">
-        <TextBlock Text="Choose how to install" FontSize="24" FontWeight="Bold" Foreground="#fff6f0"/>
-        <TextBlock Margin="0,10,0,0" Foreground="#c7d0df" Text="Both methods keep your existing Windows installation. AetherDeploy never formats a disk without your explicit confirmation."/>
-        <Border Background="#171d23" BorderBrush="#252e36" BorderThickness="1" CornerRadius="10" Padding="16" Margin="0,16,0,0">
+        <TextBlock Style="{StaticResource PageTitle}" Text="Choose how to install"/>
+        <TextBlock Margin="0,10,0,0" Style="{StaticResource BodyText}" Text="Both methods keep your existing Windows installation. AetherDeploy never formats a disk without your explicit confirmation."/>
+        <Border Style="{StaticResource Card}" Margin="0,16,0,0">
           <StackPanel>
-            <RadioButton x:Name="ModeAdditional" Content="Install to an additional disk (recommended)" IsChecked="True" FontWeight="Bold"/>
-            <TextBlock Margin="22,4,0,0" Foreground="#c7d0df" Text="Writes the hybrid AetherOS image to a separate HDD or SSD. Windows on the other disk is preserved. When you start from that disk, AetherOS boots and starts the graphical installer."/>
-            <RadioButton x:Name="ModeMain" Content="Install to the main disk without USB (UEFI only, experimental)" Margin="0,16,0,4" FontWeight="Bold"/>
-            <TextBlock Margin="22,4,0,0" Foreground="#c7d0df" Text="Copies the ISO to C:\AetherOS and creates a separate Windows Boot Manager entry that starts the AetherOS installer from the hard disk. Windows files and partitions are not changed. The installer itself asks for the target disk and erases it only after you confirm inside the installer."/>
+            <RadioButton x:Name="ModeAdditional" Content="Install to an additional disk (recommended)" IsChecked="True" FontWeight="SemiBold"/>
+            <TextBlock Margin="22,4,0,0" Style="{StaticResource BodyText}" Text="Writes the hybrid AetherOS image to a separate HDD or SSD. Windows on the other disk is preserved. When you start from that disk, AetherOS boots and starts the graphical installer."/>
+            <RadioButton x:Name="ModeMain" Content="Install to the main disk without USB (UEFI only, experimental)" Margin="0,16,0,4" FontWeight="SemiBold"/>
+            <TextBlock Margin="22,4,0,0" Style="{StaticResource BodyText}" Text="Copies the ISO to C:\AetherOS and creates a separate Windows Boot Manager entry that starts the AetherOS installer from the hard disk. Windows files and partitions are not changed. The installer itself asks for the target disk and erases it only after you confirm inside the installer."/>
           </StackPanel>
         </Border>
-        <Border Background="#2b1f1a" BorderBrush="#7a4634" BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,14,0,0">
-          <TextBlock Foreground="#f3c7b6" Text="Warning: installing AetherOS erases the target disk or partition. Back up important files first. AetherDeploy can cancel before the irreversible step, but not after it starts."/>
+        <Border Background="#3A1B16" BorderBrush="#8C4A3F" BorderThickness="1" CornerRadius="16" Padding="16" Margin="0,14,0,0">
+          <TextBlock Foreground="#FFDAD6" Text="Warning: installing AetherOS erases the target disk or partition. Back up important files first. AetherDeploy can cancel before the irreversible step, but not after it starts."/>
         </Border>
       </StackPanel>
 
       <StackPanel x:Name="PanelAdditional" Visibility="Collapsed">
-        <TextBlock Text="Install to an additional disk" FontSize="24" FontWeight="Bold" Foreground="#fff6f0"/>
-        <TextBlock Margin="0,10,0,0" Foreground="#c7d0df" Text="Select a separate HDD or SSD. Disks that hold Windows or the running system are excluded. The selected disk will be overwritten completely by the AetherOS image."/>
+        <TextBlock Style="{StaticResource PageTitle}" Text="Install to an additional disk"/>
+        <TextBlock Margin="0,10,0,0" Style="{StaticResource BodyText}" Text="Select a separate HDD or SSD. Disks that hold Windows or the running system are excluded. The selected disk will be overwritten completely by the AetherOS image."/>
         <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
-          <ComboBox x:Name="DiskCombo" Width="520"/>
-          <Button x:Name="RefreshDisksButton" Content="Refresh"/>
+          <ComboBox x:Name="DiskCombo" Width="560" Margin="0"/>
+          <Button x:Name="RefreshDisksButton" Content="Refresh" Style="{StaticResource TonalButton}"/>
         </StackPanel>
-        <TextBlock x:Name="DiskInfo" Margin="0,8,0,0" Foreground="#c7d0df"/>
-        <Border Background="#2b1f1a" BorderBrush="#7a4634" BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,14,0,0">
+        <TextBlock x:Name="DiskInfo" Margin="0,8,0,0" Style="{StaticResource BodyText}"/>
+        <Border Background="#3A1B16" BorderBrush="#8C4A3F" BorderThickness="1" CornerRadius="16" Padding="16" Margin="0,14,0,0">
           <StackPanel>
-            <TextBlock FontWeight="Bold" Foreground="#f3c7b6" Text="ALL DATA ON THE SELECTED DISK WILL BE PERMANENTLY ERASED."/>
-            <TextBlock Margin="0,6,0,0" Foreground="#f3c7b6" Text="Windows on other disks is not changed. If you are not sure which disk to choose, disconnect all other external drives and check the model and size below."/>
+            <TextBlock FontWeight="SemiBold" Foreground="#FFDAD6" Text="ALL DATA ON THE SELECTED DISK WILL BE PERMANENTLY ERASED."/>
+            <TextBlock Margin="0,6,0,0" Foreground="#FFDAD6" Text="Windows on other disks is not changed. If you are not sure which disk to choose, disconnect all other external drives and check the model and size below."/>
           </StackPanel>
         </Border>
         <CheckBox x:Name="ConfirmEraseCheck" Content="I understand that every partition and file on the selected disk will be erased."/>
-        <TextBlock Margin="0,8,0,0" Foreground="#c7d0df" x:Name="ConfirmEraseLabel" Text="Type the confirmation text exactly:"/>
-        <TextBox x:Name="ConfirmEraseBox" Width="320" HorizontalAlignment="Left" Margin="0,6,0,0" Height="32" VerticalContentAlignment="Center"/>
-        <TextBlock x:Name="AdditionalStatus" Margin="0,10,0,0" Foreground="#f3c7b6"/>
+        <TextBlock Margin="0,8,0,0" Style="{StaticResource BodyText}" x:Name="ConfirmEraseLabel" Text="Type the confirmation text exactly:"/>
+        <TextBox x:Name="ConfirmEraseBox" Width="340" HorizontalAlignment="Left" Margin="0,8,0,0" Height="42" VerticalContentAlignment="Center"/>
+        <TextBlock x:Name="AdditionalStatus" Margin="0,10,0,0" Foreground="#FFB4AB"/>
       </StackPanel>
 
       <StackPanel x:Name="PanelMain" Visibility="Collapsed">
-        <TextBlock Text="Install to the main disk without USB" FontSize="24" FontWeight="Bold" Foreground="#fff6f0"/>
-        <TextBlock Margin="0,10,0,0" Foreground="#c7d0df" Text="AetherDeploy prepares a temporary boot environment on the Windows disk: it copies the AetherOS ISO to C:\AetherOS, adds GRUB modules to the EFI System Partition and creates a one-time Windows Boot Manager entry. Partitions and Windows files are not modified."/>
-        <Border Background="#171d23" BorderBrush="#252e36" BorderThickness="1" CornerRadius="10" Padding="16" Margin="0,14,0,0">
+        <TextBlock Style="{StaticResource PageTitle}" Text="Install to the main disk without USB"/>
+        <TextBlock Margin="0,10,0,0" Style="{StaticResource BodyText}" Text="AetherDeploy prepares a temporary boot environment on the Windows disk: it copies the AetherOS ISO to C:\AetherOS, adds GRUB modules to the EFI System Partition and creates a one-time Windows Boot Manager entry. Partitions and Windows files are not modified."/>
+        <Border Style="{StaticResource Card}" Margin="0,14,0,0">
           <StackPanel>
-            <TextBlock Text="COMPATIBILITY" FontSize="10" FontWeight="Bold" Foreground="#89949e"/>
-            <TextBlock x:Name="MainInfo" Margin="0,8,0,0" Foreground="#e8ebf2"/>
+            <TextBlock Style="{StaticResource Caption}" Text="COMPATIBILITY"/>
+            <TextBlock x:Name="MainInfo" Margin="0,10,0,0" Foreground="#EAE1DC"/>
           </StackPanel>
         </Border>
         <CheckBox x:Name="MainConfirmCheck" Content="I understand that the computer will restart into the AetherOS installer, and that the installer will erase the target disk only after I confirm inside the installer."/>
-        <Button x:Name="RemoveEnvButton" Content="Remove prepared boot environment" HorizontalAlignment="Left" Margin="0,12,0,0"/>
-        <TextBlock x:Name="MainStatus" Margin="0,10,0,0" Foreground="#f3c7b6"/>
-        <TextBlock Margin="0,10,0,0" Foreground="#89949e" Text="Experimental UEFI-only method. Secure Boot may need to be disabled if the firmware refuses the signed loader. Legacy BIOS computers must use the additional-disk method."/>
+        <Button x:Name="RemoveEnvButton" Content="Remove prepared boot environment" HorizontalAlignment="Left" Margin="0,12,0,0" Style="{StaticResource TonalButton}"/>
+        <TextBlock x:Name="MainStatus" Margin="0,10,0,0" Foreground="#FFB4AB"/>
+        <TextBlock Margin="0,10,0,0" Foreground="#A99B95" FontSize="11" Text="Experimental UEFI-only method. Secure Boot may need to be disabled if the firmware refuses the signed loader. Legacy BIOS computers must use the additional-disk method."/>
       </StackPanel>
 
       <StackPanel x:Name="PanelProgress" Visibility="Collapsed">
-        <TextBlock x:Name="ProgressTitle" Text="Working..." FontSize="24" FontWeight="Bold" Foreground="#fff6f0"/>
-        <TextBlock Margin="0,10,0,0" Foreground="#c7d0df" Text="Do not close this window and do not remove drives while the operation is running. Cancellation is possible only before the irreversible operation starts."/>
-        <ProgressBar x:Name="ProgressBar" Margin="0,16,0,0" Height="18" Minimum="0" Maximum="100" Foreground="#e96f4b"/>
-        <TextBox x:Name="LogBox" Margin="0,14,0,0" Height="310" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="12"/>
+        <TextBlock x:Name="ProgressTitle" Style="{StaticResource PageTitle}" Text="Working..."/>
+        <TextBlock Margin="0,10,0,0" Style="{StaticResource BodyText}" Text="Do not close this window and do not remove drives while the operation is running. Cancellation is possible only before the irreversible operation starts."/>
+        <ProgressBar x:Name="ProgressBar" Margin="0,18,0,0" Minimum="0" Maximum="100"/>
+        <Button x:Name="CancelDownloadButton" Content="Cancel download" HorizontalAlignment="Left" Margin="0,12,0,0" Style="{StaticResource TonalButton}" Visibility="Collapsed"/>
+        <TextBox x:Name="LogBox" Style="{StaticResource LogBox}" Margin="0,14,0,0" Height="330" IsReadOnly="True"/>
       </StackPanel>
 
       <StackPanel x:Name="PanelFinish" Visibility="Collapsed">
-        <TextBlock x:Name="FinishTitle" Text="Ready" FontSize="24" FontWeight="Bold" Foreground="#fff6f0"/>
-        <Border Background="#171d23" BorderBrush="#252e36" BorderThickness="1" CornerRadius="10" Padding="16" Margin="0,16,0,0">
+        <TextBlock x:Name="FinishTitle" Style="{StaticResource PageTitle}" Text="Ready"/>
+        <Border Style="{StaticResource Card}" Margin="0,16,0,0">
           <StackPanel>
-            <TextBlock x:Name="FinishDetails" Foreground="#e8ebf2"/>
+            <TextBlock x:Name="FinishDetails" Foreground="#EAE1DC"/>
           </StackPanel>
         </Border>
-        <TextBlock Margin="0,14,0,0" Foreground="#89949e" Text="After the installation finishes, AetherOS First Boot Setup starts on the first login of the installed system."/>
-        <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+        <TextBlock Margin="0,14,0,0" Foreground="#A99B95" FontSize="11" Text="After the installation finishes, AetherOS First Boot Setup starts on the first login of the installed system."/>
+        <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
           <Button x:Name="RestartButton" Content="Restart computer" Style="{StaticResource AccentButton}" Margin="0,0,0,0"/>
-          <Button x:Name="CloseFinishButton" Content="Close"/>
+          <Button x:Name="CloseFinishButton" Content="Close" Style="{StaticResource TonalButton}"/>
         </StackPanel>
       </StackPanel>
     </Grid>
 
-    <Border Grid.Row="2" Background="#171d23" BorderBrush="#252e36" BorderThickness="0,1,0,0" Padding="20,10">
+    <Border Grid.Row="2" Background="#1B1917" BorderBrush="#332E2B" BorderThickness="0,1,0,0" Padding="28,14">
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
           <Button x:Name="BackButton" Content="Back" Visibility="Collapsed"/>
           <Button x:Name="PrimaryButton" Content="Continue" Style="{StaticResource AccentButton}"/>
-          <Button x:Name="CloseButton" Content="Close"/>
+          <Button x:Name="CloseButton" Content="Close" Style="{StaticResource TonalButton}"/>
         </StackPanel>
-        <TextBlock x:Name="FooterHint" VerticalAlignment="Center" Foreground="#89949e" FontSize="11" Text="AETHERDEPLOY  -  STEP 1 OF 4"/>
+        <TextBlock x:Name="FooterHint" VerticalAlignment="Center" Foreground="#A99B95" FontSize="11" FontWeight="SemiBold" Text="AETHERDEPLOY  -  STEP 1 OF 4"/>
       </DockPanel>
     </Border>
   </Grid>
@@ -310,6 +462,9 @@ $panelProgress = & $find "PanelProgress"
 $panelFinish = & $find "PanelFinish"
 $panels = @($panelWelcome, $panelIso, $panelMode, $panelAdditional, $panelMain, $panelProgress, $panelFinish)
 $welcomeSummary = & $find "WelcomeSummary"
+$downloadDesktopCombo = & $find "DownloadDesktopCombo"
+$downloadButton = & $find "DownloadButton"
+$downloadHint = & $find "DownloadHint"
 $isoPathBox = & $find "IsoPathBox"
 $browseIsoButton = & $find "BrowseIsoButton"
 $validateIsoButton = & $find "ValidateIsoButton"
@@ -329,6 +484,7 @@ $removeEnvButton = & $find "RemoveEnvButton"
 $mainStatus = & $find "MainStatus"
 $progressTitle = & $find "ProgressTitle"
 $progressBar = & $find "ProgressBar"
+$cancelDownloadButton = & $find "CancelDownloadButton"
 $logBox = & $find "LogBox"
 $finishTitle = & $find "FinishTitle"
 $finishDetails = & $find "FinishDetails"
@@ -344,12 +500,15 @@ $script:hardware = $null
 $script:isoInfo = $null
 $script:isoValidatedPath = ""
 $script:diskMap = @{}
+$script:desktopEditionMap = @{}
 $script:workerProcess = $null
 $script:timer = $null
 $script:pendingMode = "AdditionalDisk"
 $script:workerAfter = ""
 $script:afterFailureStep = 2
 $script:lastLogSize = 0
+$script:downloadedIsoPath = ""
+$script:cancelRequested = $false
 
 function Get-CheckText {
     param($Checks)
@@ -373,6 +532,7 @@ function Show-Panel {
     $backButton.Visibility = "Collapsed"
     $backButton.IsEnabled = $true
     $primaryButton.Visibility = "Visible"
+    $cancelDownloadButton.Visibility = "Collapsed"
     switch ($Index) {
         0 { $footerHint.Text = "AETHERDEPLOY  -  WELCOME"; $primaryButton.Content = "Continue"; $backButton.Visibility = "Collapsed" }
         1 { $footerHint.Text = "AETHERDEPLOY  -  STEP 1 OF 4  -  IMAGE"; $primaryButton.Content = "Validate and continue"; $backButton.Visibility = "Visible" }
@@ -503,6 +663,8 @@ function Start-Worker {
     $script:logFile = $log
     $script:progressFile = $progress
     $script:lastLogSize = 0
+    $script:downloadedIsoPath = ""
+    $script:cancelRequested = $false
     $logBox.Text = ""
     $progressBar.Value = 0
     if ($script:launcherIsExe) {
@@ -530,33 +692,58 @@ function Start-Timer {
                 }
             }
             if ($script:progressFile -and (Test-Path -LiteralPath $script:progressFile)) {
-                $line = Get-Content -LiteralPath $script:progressFile -ErrorAction SilentlyContinue | Select-Object -First 1
-                if ($line -and $line.StartsWith("PROGRESS:")) {
-                    $value = 0
-                    [int]::TryParse($line.Substring(9), [ref]$value) | Out-Null
-                    if ($value -ge 0 -and $value -le 100) { $script:progressBar.Value = $value }
+                $lines = @(Get-Content -LiteralPath $script:progressFile -ErrorAction SilentlyContinue)
+                $value = -1
+                foreach ($line in $lines) {
+                    if ($line -match '^PROGRESS:(\d+)$') { $value = [int]$Matches[1] }
+                    elseif ($line -match '^ISO:(.+)$') { $script:downloadedIsoPath = $Matches[1] }
                 }
+                if ($value -ge 0 -and $value -le 100) { $script:progressBar.Value = $value }
             }
             if ($script:workerProcess -and $script:workerProcess.HasExited) {
                 $code = $script:workerProcess.ExitCode
                 $script:workerProcess = $null
                 $script:timer.Stop()
                 $after = $script:workerAfter
-                if ($code -eq 0) {
-                    if ($after -eq "DeployDisk") {
+                $wasCancelled = $script:cancelRequested
+                $script:cancelRequested = $false
+                $cancelDownloadButton.Visibility = "Collapsed"
+                if ($wasCancelled) {
+                    $script:progressBar.Value = 0
+                    Show-Panel 1
+                    $isoDetailsBox.Text = "Download cancelled. Choose an image or start the download again."
+                } elseif ($code -eq 0) {
+                    if ($after -eq "DownloadIso") {
+                        $script:progressBar.Value = 100
+                        $downloaded = $script:downloadedIsoPath
+                        Show-Panel 1
+                        if ($downloaded -and (Test-Path -LiteralPath $downloaded)) {
+                            $isoPathBox.Text = $downloaded
+                            $script:isoValidatedPath = ""
+                            $valid = Validate-Iso
+                            if ($valid) {
+                                $isoDetailsBox.Text = $isoDetailsBox.Text + "`r`n`r`nImage downloaded from the GitHub release. Review the details and select Validate and continue."
+                            }
+                        } else {
+                            $isoDetailsBox.Text = "The download finished, but the saved ISO file was not found."
+                        }
+                    } elseif ($after -eq "DeployDisk") {
                         $script:progressBar.Value = 100
                         $finishTitle.Text = "AetherOS image is ready on the disk"
                         $finishDetails.Text = "The bootable AetherOS image was written to the selected disk. Windows on the other disk was not changed.`r`n`r`nRestart the computer, open the firmware boot menu (for example F12, F11, Esc or F9), choose the disk you prepared, and continue in the AetherOS Graphical Installer.`r`n`r`nKeep your Windows installation media or recovery options in case you want to change the boot order later."
                         $restartButton.Visibility = "Visible"
+                        Show-Panel 6
                     } else {
                         $script:progressBar.Value = 100
                         $finishTitle.Text = "AetherOS boot environment is prepared"
                         $finishDetails.Text = "AetherDeploy copied the image to C:\AetherOS, added GRUB files to the EFI System Partition and created a one-time Windows Boot Manager entry. Windows files and partitions were not changed.`r`n`r`nSelect Restart computer to start the AetherOS Graphical Installer. Inside the installer choose the target disk and confirm the installation. When installation finishes, AetherOS First Boot Setup starts on the first login of the installed system."
                         $restartButton.Visibility = "Visible"
+                        Show-Panel 6
                     }
-                    Show-Panel 6
                 } else {
-                    if ($after -eq "DeployDisk") { $script:afterFailureStep = 3 } else { $script:afterFailureStep = 4 }
+                    if ($after -eq "DeployDisk") { $script:afterFailureStep = 3 }
+                    elseif ($after -eq "DownloadIso") { $script:afterFailureStep = 1 }
+                    else { $script:afterFailureStep = 4 }
                     Show-Panel 5
                     $progressTitle.Text = "Operation failed"
                     $footerHint.Text = "AETHERDEPLOY  -  OPERATION FAILED"
@@ -564,6 +751,7 @@ function Start-Timer {
                     $primaryButton.Content = "Back to options"
                     $primaryButton.IsEnabled = $true
                     if ($after -eq "DeployDisk") { $additionalStatus.Text = "The write failed. Review the log below, check the disk and try again." }
+                    elseif ($after -eq "DownloadIso") { $isoDetailsBox.Text = "The download failed. Review the log below and try again." }
                     else { $mainStatus.Text = "Preparing the boot environment failed. Review the log below and try again." }
                 }
             }
@@ -596,6 +784,29 @@ $diskCombo.add_SelectionChanged({
 $confirmEraseCheck.add_Click({ Update-AdditionalState })
 $confirmEraseBox.add_TextChanged({ Update-AdditionalState })
 $mainConfirmCheck.add_Click({ Update-MainState })
+
+$downloadButton.add_Click({
+    $selected = $downloadDesktopCombo.SelectedItem
+    if (-not $selected -or -not $script:desktopEditionMap.ContainsKey([string]$selected)) { return }
+    $editionCode = $script:desktopEditionMap[[string]$selected]
+    $script:workerAfter = "DownloadIso"
+    Show-Panel 5
+    $progressTitle.Text = ("Downloading AetherOS {0} from GitHub..." -f $editionCode)
+    $footerHint.Text = "AETHERDEPLOY  -  GITHUB DOWNLOAD"
+    $script:progressBar.Value = 0
+    $cancelDownloadButton.Visibility = "Visible"
+    $cancelDownloadButton.IsEnabled = $true
+    Start-Worker -Action "DownloadIso" -Arguments @{ Desktop = $editionCode }
+    Start-Timer
+})
+
+$cancelDownloadButton.add_Click({
+    if ($script:workerProcess -and -not $script:workerProcess.HasExited) {
+        $script:cancelRequested = $true
+        $cancelDownloadButton.IsEnabled = $false
+        try { Stop-Process -Id $script:workerProcess.Id -Force -ErrorAction SilentlyContinue } catch { }
+    }
+})
 
 $closeButton.add_Click({ $window.Close() })
 $closeFinishButton.add_Click({ $window.Close() })
@@ -698,6 +909,7 @@ $primaryButton.add_Click({
             $target = $script:afterFailureStep
             if ($target -eq 3) { Show-Panel 3; Update-AdditionalState }
             elseif ($target -eq 4) { Show-Panel 4; Update-MainState }
+            elseif ($target -eq 1) { Show-Panel 1 }
             else { Show-Panel 2 }
         }
         4 {
@@ -716,6 +928,13 @@ $primaryButton.add_Click({
 })
 
 $window.add_Loaded({
+    $script:desktopEditionMap = @{}
+    $downloadDesktopCombo.Items.Clear()
+    foreach ($choice in @(Get-AetherDeployDesktopChoices)) {
+        $downloadDesktopCombo.Items.Add($choice.Label) | Out-Null
+        $script:desktopEditionMap[$choice.Label] = $choice.Edition
+    }
+    $downloadDesktopCombo.SelectedIndex = 0
     Refresh-HardwareAndIso
     Show-Panel 0
 })

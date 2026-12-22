@@ -96,6 +96,7 @@ copy_path /etc/xdg/autostart/aetheros-wallpaper.desktop
 copy_path /etc/sudoers.d/aetherhub
 copy_path /etc/sudoers.d/aetherstore
 copy_path /etc/sudoers.d/aetheros-firstboot
+copy_path /etc/sudoers.d/aetheros-network
 copy_path /etc/xdg/autostart/aetheros-firstboot.desktop
 copy_path /etc/systemd/system/aetheros-tune.service
 copy_path /etc/sysctl.d/90-aetheros.conf
@@ -110,6 +111,7 @@ copy_path /usr/local/bin/aetheros-wallpaper
 copy_path /usr/local/bin/aetheros-i3-cheatsheet
 copy_path /usr/local/sbin/aetherstore-ctl
 copy_path /usr/local/sbin/aetheros-firstboot-ctl
+copy_path /usr/local/sbin/aetheros-network-ctl
 copy_path /usr/local/sbin/aetheros-tune
 copy_path /usr/local/sbin/aetheros-postinstall
 

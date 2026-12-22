@@ -1,0 +1,85 @@
+#!/bin/bash
+# AetherOS restricted network helper for Aether Installer.
+# Connects the live installer session to Wi-Fi or Ethernet through NetworkManager.
+# Only the actions below are allowed; every argument is checked before use.
+set -euo pipefail
+export LC_ALL=C
+
+fail() { echo "$*" >&2; exit 1; }
+
+[ "$#" -ge 1 ] || fail "Usage: aetheros-network-ctl wifi-list|wifi-connect SSID [PASSWORD]|ethernet-connect|status"
+action="$1"
+shift
+
+command -v nmcli >/dev/null 2>&1 || fail "NetworkManager (nmcli) is not installed. Install network-manager and try again."
+
+ensure_network_manager() {
+    if ! nmcli -t general status >/dev/null 2>&1; then
+        systemctl start NetworkManager >/dev/null 2>&1 || true
+        for _ in 1 2 3 4 5 6 7 8 9 10; do
+            nmcli -t general status >/dev/null 2>&1 && break
+            sleep 1
+        done
+    fi
+    nmcli -t general status >/dev/null 2>&1 || fail "NetworkManager is not running. Start it and try again."
+}
+
+ensure_wifi_radio() {
+    rfkill unblock wifi >/dev/null 2>&1 || true
+    nmcli radio wifi on >/dev/null 2>&1 || true
+}
+
+device_summary() {
+    nmcli -t -f DEVICE,TYPE,STATE,CONNECTION device 2>/dev/null | sed '/^$/d'
+}
+
+case "$action" in
+    wifi-list)
+        ensure_network_manager
+        ensure_wifi_radio
+        nmcli -t -f SSID,SIGNAL device wifi list --rescan yes 2>/dev/null | sed '/^$/d'
+        ;;
+    wifi-connect)
+        [ "$#" -ge 1 ] || fail "wifi-connect needs a network name."
+        ssid="$1"
+        password="${2:-}"
+        [ -n "$ssid" ] || fail "The Wi-Fi network name must not be empty."
+        if printf '%s' "$ssid" | grep -q '[[:cntrl:]]'; then
+            fail "The Wi-Fi network name contains invalid characters."
+        fi
+        if printf '%s' "$password" | grep -q '[[:cntrl:]]'; then
+            fail "The Wi-Fi password contains invalid characters."
+        fi
+        ensure_network_manager
+        ensure_wifi_radio
+        if [ -n "$password" ]; then
+            if [ "${#password}" -lt 8 ]; then
+                fail "The Wi-Fi password must be at least 8 characters."
+            fi
+            nmcli --wait 60 device wifi connect "$ssid" password "$password" 2>&1 || fail "Could not connect to Wi-Fi network '$ssid'. Check the password and the signal."
+        else
+            nmcli --wait 60 device wifi connect "$ssid" 2>&1 || fail "Could not connect to Wi-Fi network '$ssid'. If the network uses a password, enter it and try again."
+        fi
+        device_summary
+        ;;
+    ethernet-connect)
+        ensure_network_manager
+        devices="$(nmcli -t -f DEVICE,TYPE device 2>/dev/null | awk -F: '$2 == "ethernet" { print $1 }')"
+        [ -n "$devices" ] || fail "No Ethernet adapter was found."
+        connected=0
+        for dev in $devices; do
+            if nmcli --wait 60 device connect "$dev" 2>&1; then
+                connected=1
+            fi
+        done
+        [ "$connected" -eq 1 ] || fail "Could not connect an Ethernet adapter. Check the cable and the network."
+        device_summary
+        ;;
+    status)
+        ensure_network_manager
+        device_summary
+        ;;
+    *)
+        fail "Unknown action: $action"
+        ;;
+esac
