@@ -55,12 +55,12 @@ if ($WorkerAction) {
                 param($written, $total)
                 if ($ProgressPath -and $total -gt 0) {
                     $percent = [int][math]::Floor(($written * 100.0) / $total)
-                    Set-Content -LiteralPath $ProgressPath -Value ("PROGRESS:{0}" -f $percent) -Encoding ASCII -ErrorAction SilentlyContinue
+                    Set-Content -LiteralPath $ProgressPath -Value ("PROGRESS:{0}" -f $percent) -Encoding UTF8 -ErrorAction SilentlyContinue
                 }
             }
             $result = Write-AetherDeployRawIso -IsoPath $IsoPath -DiskNumber $DiskNumber -OnProgress $progress
             Write-WorkerLog -Path $LogPath -Text ("Wrote {0} bytes to disk {1}." -f $result.BytesWritten, $result.DiskNumber)
-            if ($ProgressPath) { Set-Content -LiteralPath $ProgressPath -Value "PROGRESS:100" -Encoding ASCII -ErrorAction SilentlyContinue }
+            if ($ProgressPath) { Set-Content -LiteralPath $ProgressPath -Value "PROGRESS:100" -Encoding UTF8 -ErrorAction SilentlyContinue }
             exit 0
         }
         elseif ($WorkerAction -eq "PrepareUefi") {
@@ -74,7 +74,7 @@ if ($WorkerAction) {
                 Write-WorkerLog -Path $LogPath -Text $line
             }
             $state = Install-AetherDeployUefiEnvironment -IsoPath $IsoPath -Iso $iso -Hardware $hardware -OnLog $onLog
-            if ($ProgressPath) { Set-Content -LiteralPath $ProgressPath -Value "PROGRESS:100" -Encoding ASCII -ErrorAction SilentlyContinue }
+            if ($ProgressPath) { Set-Content -LiteralPath $ProgressPath -Value "PROGRESS:100" -Encoding UTF8 -ErrorAction SilentlyContinue }
             Write-WorkerLog -Path $LogPath -Text ("Prepared boot entry {0}." -f $state.Guid)
             exit 0
         }
@@ -90,14 +90,14 @@ if ($WorkerAction) {
                 if ($ProgressPath -and $total -gt 0) {
                     $percent = [int][math]::Floor(($written * 100.0) / $total)
                     if ($percent -gt 100) { $percent = 100 }
-                    Set-Content -LiteralPath $ProgressPath -Value ("PROGRESS:{0}" -f $percent) -Encoding ASCII -ErrorAction SilentlyContinue
+                    Set-Content -LiteralPath $ProgressPath -Value ("PROGRESS:{0}" -f $percent) -Encoding UTF8 -ErrorAction SilentlyContinue
                 }
             }
             $onLog = { param($line) Write-WorkerLog -Path $LogPath -Text $line }
             $destination = $DestinationDirectory
             $result = Save-AetherDeployIsoDownload -Edition $Desktop -DestinationDirectory $destination -OnLog $onLog -OnProgress $progress
             if ($ProgressPath) {
-                Set-Content -LiteralPath $ProgressPath -Value @("PROGRESS:100", ("ISO:{0}" -f $result.IsoPath)) -Encoding ASCII -ErrorAction SilentlyContinue
+                Set-Content -LiteralPath $ProgressPath -Value @("PROGRESS:100", ("ISO:{0}" -f $result.IsoPath)) -Encoding UTF8 -ErrorAction SilentlyContinue
             }
             Write-WorkerLog -Path $LogPath -Text ("Downloaded {0}" -f $result.IsoPath)
             exit 0
@@ -227,15 +227,86 @@ if (-not (Test-AetherDeployAdministrator)) {
         </Setter.Value>
       </Setter>
     </Style>
+    <Style x:Key="M3ComboItem" TargetType="ComboBoxItem">
+      <Setter Property="Foreground" Value="#EAE1DC"/>
+      <Setter Property="Background" Value="#2A2623"/>
+      <Setter Property="Padding" Value="12,9"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="TextElement.Foreground" Value="#EAE1DC"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ComboBoxItem">
+            <Border x:Name="ItemSurface" Background="{TemplateBinding Background}" CornerRadius="8" Margin="4,2" Padding="{TemplateBinding Padding}">
+              <ContentPresenter VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsHighlighted" Value="True">
+                <Setter TargetName="ItemSurface" Property="Background" Value="#4A3F3A"/>
+              </Trigger>
+              <Trigger Property="IsSelected" Value="True">
+                <Setter TargetName="ItemSurface" Property="Background" Value="#5A3121"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
     <Style TargetType="ComboBox">
       <Setter Property="Foreground" Value="#EAE1DC"/>
       <Setter Property="Background" Value="#2A2623"/>
       <Setter Property="BorderBrush" Value="#4A423E"/>
       <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="Padding" Value="12,8"/>
+      <Setter Property="Padding" Value="14,10"/>
       <Setter Property="MinHeight" Value="42"/>
       <Setter Property="FontSize" Value="13"/>
       <Setter Property="Margin" Value="0,4,0,4"/>
+      <Setter Property="ItemContainerStyle" Value="{StaticResource M3ComboItem}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ComboBox">
+            <Grid>
+              <ToggleButton x:Name="DropDownToggle" Focusable="False" ClickMode="Press"
+                  IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                <ToggleButton.Template>
+                  <ControlTemplate TargetType="ToggleButton">
+                    <Border x:Name="Surface" Background="#2A2623" BorderBrush="#4A423E" BorderThickness="1" CornerRadius="12">
+                      <Grid Background="Transparent">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="*"/>
+                          <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Path Grid.Column="1" Data="M 0 0 L 4 4 L 8 0" Stroke="#C9B8B0" StrokeThickness="1.5" VerticalAlignment="Center" Margin="10,0,14,0"/>
+                      </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property="IsMouseOver" Value="True">
+                        <Setter TargetName="Surface" Property="BorderBrush" Value="#FFB59B"/>
+                      </Trigger>
+                      <Trigger Property="IsChecked" Value="True">
+                        <Setter TargetName="Surface" Property="BorderBrush" Value="#FFB59B"/>
+                      </Trigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate>
+                </ToggleButton.Template>
+              </ToggleButton>
+              <ContentPresenter IsHitTestVisible="False" Margin="14,0,40,0" VerticalAlignment="Center" HorizontalAlignment="Left"
+                  Content="{TemplateBinding SelectionBoxItem}"
+                  ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                  ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"
+                  ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}"
+                  TextElement.Foreground="#EAE1DC"/>
+              <Popup x:Name="PART_Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True" Focusable="False" PopupAnimation="Fade">
+                <Border Background="#2A2623" BorderBrush="#4A423E" BorderThickness="1" CornerRadius="12" Padding="0,4" Margin="0,6,0,0"
+                    MinWidth="{TemplateBinding ActualWidth}" MaxHeight="{TemplateBinding MaxDropDownHeight}">
+                  <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/>
+                  </ScrollViewer>
+                </Border>
+              </Popup>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
     </Style>
     <Style TargetType="CheckBox">
       <Setter Property="Foreground" Value="#EAE1DC"/>
@@ -692,7 +763,7 @@ function Start-Timer {
                 }
             }
             if ($script:progressFile -and (Test-Path -LiteralPath $script:progressFile)) {
-                $lines = @(Get-Content -LiteralPath $script:progressFile -ErrorAction SilentlyContinue)
+                $lines = @(Get-Content -LiteralPath $script:progressFile -Encoding UTF8 -ErrorAction SilentlyContinue)
                 $value = -1
                 foreach ($line in $lines) {
                     if ($line -match '^PROGRESS:(\d+)$') { $value = [int]$Matches[1] }
@@ -704,6 +775,12 @@ function Start-Timer {
                 $code = $script:workerProcess.ExitCode
                 $script:workerProcess = $null
                 $script:timer.Stop()
+                if ($script:progressFile -and (Test-Path -LiteralPath $script:progressFile)) {
+                    $lastLines = @(Get-Content -LiteralPath $script:progressFile -Encoding UTF8 -ErrorAction SilentlyContinue)
+                    foreach ($line in $lastLines) {
+                        if ($line -match '^ISO:(.+)$') { $script:downloadedIsoPath = $Matches[1] }
+                    }
+                }
                 $after = $script:workerAfter
                 $wasCancelled = $script:cancelRequested
                 $script:cancelRequested = $false
@@ -796,8 +873,13 @@ $downloadButton.add_Click({
     $script:progressBar.Value = 0
     $cancelDownloadButton.Visibility = "Visible"
     $cancelDownloadButton.IsEnabled = $true
-    Start-Worker -Action "DownloadIso" -Arguments @{ Desktop = $editionCode }
-    Start-Timer
+    try {
+        Start-Worker -Action "DownloadIso" -Arguments @{ Desktop = $editionCode }
+        Start-Timer
+    } catch {
+        Show-Panel 1
+        $isoDetailsBox.Text = ("Could not start the download worker: {0}" -f $_.Exception.Message)
+    }
 })
 
 $cancelDownloadButton.add_Click({
