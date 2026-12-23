@@ -95,8 +95,8 @@ live-build configuration intact.
   responsive and shows a live log.
 - Safety:
   - Additional disk: system/Windows disks are excluded from the list and
-    rejected again in `Write-AetherDeployRawIso`; requires the checkbox and the
-    exact text `ERASE DISK <N>`; requires at least 16 GB.
+    rejected again in `Write-AetherDeployRawIso`; requires the confirmation
+    checkbox; requires at least 16 GB.
   - Main disk: no partitioning; requires UEFI, GPT system disk and enough free
     space; copies the ISO, GRUB files and a generated `grub.cfg`; creates a
     separate BCD entry with a one-time `{fwbootmgr} bootsequence`; stores state

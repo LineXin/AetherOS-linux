@@ -83,8 +83,8 @@ AetherOS 2.1.0 desktop editions and features are preserved.
   Legacy BIOS, Secure Boot, memory, Windows system disk, GPT, free space.
 - **Additional disk:** writes the hybrid AetherOS ISO to a separate HDD/SSD,
   preserving Windows on the other disk. Disks that hold Windows or the running
-  system are excluded and refused. Requires a checkbox and the exact text
-  `ERASE DISK <N>` before the write starts.
+  system are excluded and refused. Requires a confirmation checkbox before the
+  write starts.
 - **Main disk (UEFI only, experimental):** copies the ISO to
   `C:\AetherOS\aetheros.iso`, adds GRUB files to the EFI System Partition and
   creates a one-time Windows Boot Manager entry that is placed last in the

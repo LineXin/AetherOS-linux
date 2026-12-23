@@ -58,8 +58,7 @@ Select a separate HDD or SSD. Disks that are the Windows system disk, contain
 Windows (`\Windows\System32` or `\EFI\Microsoft`) or are flagged by Windows as
 system/boot disks are excluded and the write function refuses them again.
 
-After the user ticks the checkbox and types the exact text `ERASE DISK <N>`,
-AetherDeploy runs `diskpart` (`select disk N`, `clean`) and writes the hybrid
+After the user ticks the confirmation checkbox, AetherDeploy runs `diskpart` (`select disk N`, `clean`) and writes the hybrid
 AetherOS ISO byte-for-byte to the disk. Windows on the other disk is not
 changed. The disk becomes a bootable AetherOS image with UEFI and Legacy BIOS
 boot support (from the hybrid ISO).
@@ -122,7 +121,7 @@ is left in place. Windows itself is not modified.
 ## Safety rules
 
 - No disk is formatted or written before the user ticks a confirmation
-  checkbox and (for the additional disk) types `ERASE DISK <N>` exactly.
+  checkbox.
 - The Windows system disk and disks with Windows are never offered as an
   additional target and are rejected again in the write function.
 - The effective write size is compared with the ISO size; an incomplete write
@@ -153,7 +152,7 @@ All PowerShell files are ASCII so Windows PowerShell 5.1 reads them correctly.
 
 - The PowerShell files are parsed on Windows PowerShell in CI.
 - `tests/Test-AetherDeploy.ps1` runs in CI on `windows-latest` with Windows
-  PowerShell and checks confirmation text, ISO inspection (synthetic folder),
+  PowerShell and checks ISO inspection (synthetic folder),
   GRUB config generation, compatibility decisions (system disk, small disk,
   Legacy BIOS, low free space, non-AetherOS image), the download plan for
   single and split release assets and the SHA256SUMS lookup.

@@ -13,15 +13,6 @@ function Test-AetherDeployAdministrator {
     return $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 }
 
-function Test-ConfirmationText {
-    param(
-        [int]$DiskNumber,
-        [AllowNull()][string]$Text
-    )
-    if ($null -eq $Text) { return $false }
-    return ($Text.Trim() -ceq ("ERASE DISK {0}" -f $DiskNumber))
-}
-
 function Get-AetherDeployIsoInfoFromRoot {
     param(
         [Parameter(Mandatory = $true)][string]$Root,

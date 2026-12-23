@@ -499,8 +499,6 @@ if (-not (Test-AetherDeployAdministrator)) {
           </StackPanel>
         </Border>
         <CheckBox x:Name="ConfirmEraseCheck" Content="I understand that every partition and file on the selected disk will be erased."/>
-        <TextBlock Margin="0,8,0,0" Style="{StaticResource BodyText}" x:Name="ConfirmEraseLabel" Text="Type the confirmation text exactly:"/>
-        <TextBox x:Name="ConfirmEraseBox" Width="340" HorizontalAlignment="Left" Margin="0,8,0,0" Height="42" VerticalContentAlignment="Center"/>
         <TextBlock x:Name="AdditionalStatus" Margin="0,10,0,0" Foreground="#FFB4AB"/>
       </StackPanel>
 
@@ -582,8 +580,6 @@ $diskCombo = & $find "DiskCombo"
 $refreshDisksButton = & $find "RefreshDisksButton"
 $diskInfo = & $find "DiskInfo"
 $confirmEraseCheck = & $find "ConfirmEraseCheck"
-$confirmEraseLabel = & $find "ConfirmEraseLabel"
-$confirmEraseBox = & $find "ConfirmEraseBox"
 $additionalStatus = & $find "AdditionalStatus"
 $mainInfo = & $find "MainInfo"
 $mainConfirmCheck = & $find "MainConfirmCheck"
@@ -655,18 +651,11 @@ function Update-AdditionalState {
     $ok = $false
     $selected = $diskCombo.SelectedItem
     if ($selected -and $script:diskMap.ContainsKey([string]$selected)) {
-        $disk = $script:diskMap[[string]$selected]
-        $label = "Type the confirmation text exactly:  ERASE DISK {0}" -f $disk.Number
-        $confirmEraseLabel.Text = $label
-        $textOk = Test-ConfirmationText -DiskNumber $disk.Number -Text $confirmEraseBox.Text
-        $checkOk = [bool]$confirmEraseCheck.IsChecked
-        if ($textOk -and $checkOk) { $ok = $true }
+        if ([bool]$confirmEraseCheck.IsChecked) { $ok = $true }
         if ($ok) {
             $additionalStatus.Text = "Confirmation accepted. Select Deploy to selected disk to start the irreversible write."
-        } elseif (-not $checkOk) {
-            $additionalStatus.Text = "Tick the confirmation checkbox to enable the Deploy button."
         } else {
-            $additionalStatus.Text = ("Type ERASE DISK {0} exactly to enable the Deploy button." -f $disk.Number)
+            $additionalStatus.Text = "Tick the confirmation checkbox to enable the Deploy button."
         }
     } else {
         $additionalStatus.Text = "Select a target disk."
@@ -917,7 +906,6 @@ $diskCombo.add_SelectionChanged({
     Update-AdditionalState
 })
 $confirmEraseCheck.add_Click({ Update-AdditionalState })
-$confirmEraseBox.add_TextChanged({ Update-AdditionalState })
 $mainConfirmCheck.add_Click({ Update-MainState })
 
 $downloadButton.add_Click({
@@ -1022,7 +1010,6 @@ $primaryButton.add_Click({
                 }
                 Fill-Disks
                 $confirmEraseCheck.IsChecked = $false
-                $confirmEraseBox.Text = ""
                 Show-Panel 3
                 Update-AdditionalState
             }
@@ -1031,7 +1018,7 @@ $primaryButton.add_Click({
             $selected = $diskCombo.SelectedItem
             if (-not $selected -or -not $script:diskMap.ContainsKey([string]$selected)) { return }
             $disk = $script:diskMap[[string]$selected]
-            if (-not (Test-ConfirmationText -DiskNumber $disk.Number -Text $confirmEraseBox.Text) -or -not $confirmEraseCheck.IsChecked) { return }
+            if (-not $confirmEraseCheck.IsChecked) { return }
             $checks = Test-AetherDeployCompatibility -Hardware $script:hardware -Iso $script:isoInfo -Mode "AdditionalDisk" -TargetDisk $disk.Number
             if (-not (Test-AetherDeployChecksPassed -Checks $checks)) {
                 $additionalStatus.Text = "Compatibility check failed: " + (Get-CheckText -Checks $checks)

@@ -12,13 +12,6 @@ function Assert-True {
     else { Write-Host ("FAIL: {0}" -f $Message); $script:failures++ }
 }
 
-# --- Confirmation text ---
-Assert-True (Test-ConfirmationText -DiskNumber 3 -Text "ERASE DISK 3") "Accepts the exact confirmation text"
-Assert-True (-not (Test-ConfirmationText -DiskNumber 3 -Text "erase disk 3")) "Rejects lowercase confirmation text"
-Assert-True (-not (Test-ConfirmationText -DiskNumber 3 -Text "ERASE DISK 4")) "Rejects a confirmation for another disk"
-Assert-True (-not (Test-ConfirmationText -DiskNumber 3 -Text " ERASE DISK 3 extra")) "Rejects trailing text"
-Assert-True (-not (Test-ConfirmationText -DiskNumber 3 -Text "")) "Rejects an empty confirmation"
-
 # --- ISO inspection against a synthetic folder tree ---
 $tempBase = [System.IO.Path]::GetTempPath()
 $temp = Join-Path $tempBase ("aetherdeploy-test-" + [guid]::NewGuid().ToString("N"))
