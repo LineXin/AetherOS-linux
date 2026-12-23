@@ -36,12 +36,43 @@ if ($scriptDir) {
     if (Test-Path -LiteralPath $corePath) { . $corePath }
 }
 
+function Write-SharedText {
+    param([string]$Path, [string]$Text, [switch]$Append)
+    if (-not $Path) { return }
+    $bytes = [System.Text.Encoding]::UTF8.GetBytes($Text)
+    for ($attempt = 0; $attempt -lt 25; $attempt++) {
+        $stream = $null
+        try {
+            $mode = [System.IO.FileMode]::Create
+            if ($Append) { $mode = [System.IO.FileMode]::Append }
+            $share = [System.IO.FileShare]::ReadWrite -bor [System.IO.FileShare]::Delete
+            $stream = New-Object System.IO.FileStream($Path, $mode, [System.IO.FileAccess]::Write, $share)
+            $stream.Write($bytes, 0, $bytes.Length)
+            $stream.Flush()
+            $stream.Dispose()
+            $stream = $null
+            return
+        } catch {
+            if ($stream) { try { $stream.Dispose() } catch { } }
+            Start-Sleep -Milliseconds 40
+        }
+    }
+}
+
 function Write-WorkerLog {
     param([string]$Path, [string]$Text)
     if ($Path) {
-        Add-Content -LiteralPath $Path -Value ("[{0}] {1}" -f (Get-Date -Format "HH:mm:ss"), $Text) -Encoding UTF8 -ErrorAction SilentlyContinue
+        Write-SharedText -Path $Path -Text (("[{0}] {1}`r`n" -f (Get-Date -Format "HH:mm:ss"), $Text)) -Append
     }
 }
+
+function Set-WorkerProgress {
+    param([string]$Path, [string[]]$Lines)
+    if (-not $Path) { return }
+    Write-SharedText -Path $Path -Text (($Lines -join "`r`n") + "`r`n")
+}
+
+$script:lastProgressPercent = -1
 
 # ---------------------------------------------------------------------------
 # Worker mode: runs in a child process started by the GUI.
@@ -55,12 +86,16 @@ if ($WorkerAction) {
                 param($written, $total)
                 if ($ProgressPath -and $total -gt 0) {
                     $percent = [int][math]::Floor(($written * 100.0) / $total)
-                    Set-Content -LiteralPath $ProgressPath -Value ("PROGRESS:{0}" -f $percent) -Encoding UTF8 -ErrorAction SilentlyContinue
+                    if ($percent -gt 100) { $percent = 100 }
+                    if ($percent -ne $script:lastProgressPercent) {
+                        $script:lastProgressPercent = $percent
+                        Set-WorkerProgress -Path $ProgressPath -Lines @(("PROGRESS:{0}" -f $percent))
+                    }
                 }
             }
             $result = Write-AetherDeployRawIso -IsoPath $IsoPath -DiskNumber $DiskNumber -OnProgress $progress
             Write-WorkerLog -Path $LogPath -Text ("Wrote {0} bytes to disk {1}." -f $result.BytesWritten, $result.DiskNumber)
-            if ($ProgressPath) { Set-Content -LiteralPath $ProgressPath -Value "PROGRESS:100" -Encoding UTF8 -ErrorAction SilentlyContinue }
+            Set-WorkerProgress -Path $ProgressPath -Lines @("PROGRESS:100")
             exit 0
         }
         elseif ($WorkerAction -eq "PrepareUefi") {
@@ -74,7 +109,7 @@ if ($WorkerAction) {
                 Write-WorkerLog -Path $LogPath -Text $line
             }
             $state = Install-AetherDeployUefiEnvironment -IsoPath $IsoPath -Iso $iso -Hardware $hardware -OnLog $onLog
-            if ($ProgressPath) { Set-Content -LiteralPath $ProgressPath -Value "PROGRESS:100" -Encoding UTF8 -ErrorAction SilentlyContinue }
+            Set-WorkerProgress -Path $ProgressPath -Lines @("PROGRESS:100")
             Write-WorkerLog -Path $LogPath -Text ("Prepared boot entry {0}." -f $state.Guid)
             exit 0
         }
@@ -90,15 +125,16 @@ if ($WorkerAction) {
                 if ($ProgressPath -and $total -gt 0) {
                     $percent = [int][math]::Floor(($written * 100.0) / $total)
                     if ($percent -gt 100) { $percent = 100 }
-                    Set-Content -LiteralPath $ProgressPath -Value ("PROGRESS:{0}" -f $percent) -Encoding UTF8 -ErrorAction SilentlyContinue
+                    if ($percent -ne $script:lastProgressPercent) {
+                        $script:lastProgressPercent = $percent
+                        Set-WorkerProgress -Path $ProgressPath -Lines @(("PROGRESS:{0}" -f $percent))
+                    }
                 }
             }
             $onLog = { param($line) Write-WorkerLog -Path $LogPath -Text $line }
             $destination = $DestinationDirectory
             $result = Save-AetherDeployIsoDownload -Edition $Desktop -DestinationDirectory $destination -OnLog $onLog -OnProgress $progress
-            if ($ProgressPath) {
-                Set-Content -LiteralPath $ProgressPath -Value @("PROGRESS:100", ("ISO:{0}" -f $result.IsoPath)) -Encoding UTF8 -ErrorAction SilentlyContinue
-            }
+            Set-WorkerProgress -Path $ProgressPath -Lines @("PROGRESS:100", ("ISO:{0}" -f $result.IsoPath))
             Write-WorkerLog -Path $LogPath -Text ("Downloaded {0}" -f $result.IsoPath)
             exit 0
         }
@@ -749,21 +785,41 @@ function Start-Worker {
     $script:workerProcess = Start-Process -FilePath $workerFile -ArgumentList $workerCommandLine -PassThru -WindowStyle Hidden
 }
 
+function Read-SharedText {
+    param([string]$Path)
+    if (-not $Path) { return $null }
+    $stream = $null
+    $reader = $null
+    try {
+        $share = [System.IO.FileShare]::ReadWrite -bor [System.IO.FileShare]::Delete
+        $stream = New-Object System.IO.FileStream($Path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, $share)
+        $reader = New-Object System.IO.StreamReader($stream, [System.Text.Encoding]::UTF8, $true)
+        return $reader.ReadToEnd()
+    } catch {
+        return $null
+    } finally {
+        if ($reader) { try { $reader.Dispose() } catch { } }
+        if ($stream) { try { $stream.Dispose() } catch { } }
+    }
+}
+
 function Start-Timer {
     $script:timer = New-Object System.Windows.Threading.DispatcherTimer
     $script:timer.Interval = [TimeSpan]::FromMilliseconds(300)
     $script:timer.add_Tick({
         try {
-            if ($script:logFile -and (Test-Path -LiteralPath $script:logFile)) {
-                $text = Get-Content -LiteralPath $script:logFile -Raw -ErrorAction SilentlyContinue
+            if ($script:logFile) {
+                $text = Read-SharedText -Path $script:logFile
                 if ($text -and $text.Length -ne $script:lastLogSize) {
                     $logBox.Text = $text
                     $script:lastLogSize = $text.Length
                     $logBox.ScrollToEnd()
                 }
             }
-            if ($script:progressFile -and (Test-Path -LiteralPath $script:progressFile)) {
-                $lines = @(Get-Content -LiteralPath $script:progressFile -Encoding UTF8 -ErrorAction SilentlyContinue)
+            if ($script:progressFile) {
+                $progressText = Read-SharedText -Path $script:progressFile
+                $lines = @()
+                if ($progressText) { $lines = @($progressText -split "\r?\n") }
                 $value = -1
                 foreach ($line in $lines) {
                     if ($line -match '^PROGRESS:(\d+)$') { $value = [int]$Matches[1] }
@@ -775,8 +831,10 @@ function Start-Timer {
                 $code = $script:workerProcess.ExitCode
                 $script:workerProcess = $null
                 $script:timer.Stop()
-                if ($script:progressFile -and (Test-Path -LiteralPath $script:progressFile)) {
-                    $lastLines = @(Get-Content -LiteralPath $script:progressFile -Encoding UTF8 -ErrorAction SilentlyContinue)
+                if ($script:progressFile) {
+                    $lastProgressText = Read-SharedText -Path $script:progressFile
+                    $lastLines = @()
+                    if ($lastProgressText) { $lastLines = @($lastProgressText -split "\r?\n") }
                     foreach ($line in $lastLines) {
                         if ($line -match '^ISO:(.+)$') { $script:downloadedIsoPath = $Matches[1] }
                     }
