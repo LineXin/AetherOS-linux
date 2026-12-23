@@ -346,6 +346,120 @@ menuentry 'Shutdown' --class shutdown {
     return $template.Replace("@@TITLE@@", $titleEscaped).Replace("@@ISO@@", $isoRel).Replace("@@KERNEL@@", $kernel).Replace("@@INITRD@@", $initrd)
 }
 
+function Initialize-AetherDeployRawDiskWriter {
+    if ("AetherDeploy.RawDiskWriter" -as [type]) { return }
+    $code = @'
+using System;
+using System.ComponentModel;
+using System.IO;
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
+
+namespace AetherDeploy {
+    public static class RawDiskWriter {
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern SafeFileHandle CreateFileW(string lpFileName, uint dwDesiredAccess, uint dwShareMode, IntPtr lpSecurityAttributes, uint dwCreationDisposition, uint dwFlagsAndAttributes, IntPtr hTemplateFile);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool WriteFile(SafeFileHandle hFile, IntPtr lpBuffer, uint nNumberOfBytesToWrite, out uint lpNumberOfBytesWritten, IntPtr lpOverlapped);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool FlushFileBuffers(SafeFileHandle hFile);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool DeviceIoControl(SafeFileHandle hDevice, uint dwIoControlCode, IntPtr lpInBuffer, uint nInBufferSize, IntPtr lpOutBuffer, uint nOutBufferSize, out uint lpBytesReturned, IntPtr lpOverlapped);
+
+        private const uint GENERIC_WRITE = 0x40000000;
+        private const uint FILE_SHARE_READ = 0x00000001;
+        private const uint FILE_SHARE_WRITE = 0x00000002;
+        private const uint OPEN_EXISTING = 3;
+        private const uint FILE_FLAG_NO_BUFFERING = 0x20000000;
+        private const uint FILE_FLAG_WRITE_THROUGH = 0x80000000;
+        private const uint FSCTL_LOCK_VOLUME = 0x00090018;
+        private const uint FSCTL_DISMOUNT_VOLUME = 0x00090020;
+        private const uint IOCTL_DISK_UPDATE_PROPERTIES = 0x00070160;
+        private const int ChunkSize = 4 * 1024 * 1024;
+        private const int Alignment = 4096;
+
+        public static long WriteImage(string devicePath, string isoPath, Action<long, long> onProgress) {
+            long total = new FileInfo(isoPath).Length;
+            if (total <= 0) { throw new IOException("The image file is empty."); }
+            using (SafeFileHandle handle = CreateFileW(devicePath, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, IntPtr.Zero, OPEN_EXISTING, FILE_FLAG_NO_BUFFERING | FILE_FLAG_WRITE_THROUGH, IntPtr.Zero)) {
+                if (handle.IsInvalid) {
+                    int err = Marshal.GetLastWin32Error();
+                    throw new Win32Exception(err, "Could not open " + devicePath + " for writing (Win32 error " + err + "). Run AetherDeploy as administrator.");
+                }
+                uint returned;
+                DeviceIoControl(handle, FSCTL_LOCK_VOLUME, IntPtr.Zero, 0, IntPtr.Zero, 0, out returned, IntPtr.Zero);
+                DeviceIoControl(handle, FSCTL_DISMOUNT_VOLUME, IntPtr.Zero, 0, IntPtr.Zero, 0, out returned, IntPtr.Zero);
+
+                byte[] buffer = new byte[ChunkSize];
+                long written = 0;
+                using (FileStream source = new FileStream(isoPath, FileMode.Open, FileAccess.Read, FileShare.Read, ChunkSize, FileOptions.SequentialScan)) {
+                    while (written < total) {
+                        int want = (int)Math.Min((long)ChunkSize, total - written);
+                        int filled = 0;
+                        while (filled < want) {
+                            int read = source.Read(buffer, filled, want - filled);
+                            if (read <= 0) { break; }
+                            filled += read;
+                        }
+                        if (filled <= 0) { break; }
+                        int count = filled;
+                        if (written + filled >= total) {
+                            count = ((filled + Alignment - 1) / Alignment) * Alignment;
+                            for (int i = filled; i < count; i++) { buffer[i] = 0; }
+                        }
+                        WriteAll(handle, buffer, count, written);
+                        written += filled;
+                        if (onProgress != null) { onProgress(written, total); }
+                    }
+                }
+                if (written != total) {
+                    throw new IOException("Only " + written + " of " + total + " bytes were written to " + devicePath + ".");
+                }
+                FlushFileBuffers(handle);
+                DeviceIoControl(handle, IOCTL_DISK_UPDATE_PROPERTIES, IntPtr.Zero, 0, IntPtr.Zero, 0, out returned, IntPtr.Zero);
+                return written;
+            }
+        }
+
+        private static void WriteAll(SafeFileHandle handle, byte[] buffer, int count, long imageOffset) {
+            GCHandle pin = GCHandle.Alloc(buffer, GCHandleType.Pinned);
+            try {
+                IntPtr basePtr = pin.AddrOfPinnedObject();
+                int offset = 0;
+                while (offset < count) {
+                    uint done;
+                    if (!WriteFile(handle, new IntPtr(basePtr.ToInt64() + offset), (uint)(count - offset), out done, IntPtr.Zero)) {
+                        int err = Marshal.GetLastWin32Error();
+                        throw new Win32Exception(err, "Write failed at byte " + (imageOffset + offset) + " (Win32 error " + err + ").");
+                    }
+                    if (done == 0) { throw new IOException("Write returned zero bytes at byte " + (imageOffset + offset) + "."); }
+                    offset += (int)done;
+                }
+            } finally {
+                pin.Free();
+            }
+        }
+    }
+}
+'@
+    Add-Type -TypeDefinition $code -Language CSharp -ErrorAction Stop
+}
+
+function Write-AetherDeployRawDeviceImage {
+    param(
+        [Parameter(Mandatory = $true)][string]$DevicePath,
+        [Parameter(Mandatory = $true)][string]$IsoPath,
+        [scriptblock]$OnProgress = $null
+    )
+    Initialize-AetherDeployRawDiskWriter
+    $callback = $null
+    if ($OnProgress) { $callback = [Action[long,long]]$OnProgress }
+    return [AetherDeploy.RawDiskWriter]::WriteImage($DevicePath, $IsoPath, $callback)
+}
+
 function Write-AetherDeployRawIso {
     param(
         [Parameter(Mandatory = $true)][string]$IsoPath,
@@ -374,33 +488,9 @@ function Write-AetherDeployRawIso {
     }
     Start-Sleep -Seconds 2
 
-    $source = [System.IO.File]::OpenRead($iso.FullName)
-    try {
-        $devicePath = "\\.\PhysicalDrive$DiskNumber"
-        $bufferSize = 4 * 1024 * 1024
-        $destination = New-Object System.IO.FileStream($devicePath, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None, $bufferSize)
-        try {
-            $buffer = New-Object byte[] $bufferSize
-            $total = $source.Length
-            [long]$written = 0
-            while ($written -lt $total) {
-                $read = $source.Read($buffer, 0, $buffer.Length)
-                if ($read -le 0) { break }
-                $destination.Write($buffer, 0, $read)
-                $written += $read
-                if ($OnProgress) { & $OnProgress $written $total }
-            }
-            $destination.Flush()
-            if ($written -ne $total) {
-                throw ("Only {0} of {1} bytes were written to disk {2}." -f $written, $total, $DiskNumber)
-            }
-        } finally {
-            $destination.Dispose()
-        }
-    } finally {
-        $source.Dispose()
-    }
-    return [pscustomobject]@{ DiskNumber = $DiskNumber; BytesWritten = $iso.Length; IsoPath = $iso.FullName }
+    $devicePath = "\\.\PhysicalDrive$DiskNumber"
+    $written = Write-AetherDeployRawDeviceImage -DevicePath $devicePath -IsoPath $iso.FullName -OnProgress $OnProgress
+    return [pscustomobject]@{ DiskNumber = $DiskNumber; BytesWritten = $written; IsoPath = $iso.FullName }
 }
 
 function Get-AetherDeployStatePath {
