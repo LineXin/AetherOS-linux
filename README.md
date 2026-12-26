@@ -1,4 +1,4 @@
-# AetherOS Linux
+# AetherOS Linux (Project Aether)
 
 A Debian-based Linux distribution featuring a custom system identity, **XFCE**, **GNOME**, **i3**, **IceWM**, **MATE**, **Cinnamon**, **LXQt**, **Openbox**, **Fluxbox** and a dedicated **Graphical Installer** edition, Fastfetch branding, custom wallpapers, **AetherHub**, **AetherStore Beta**, **AetherOS First Boot Setup** and **AetherDeploy** for Windows.
 
