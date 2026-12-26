@@ -1,0 +1,119 @@
+/*
+ * AetherOS Rofi launcher — AetherM3 palette, JetBrains Mono, Papirus icons.
+ * Colors follow the AetherM3 GTK theme and the orange-on-graphite wallpapers.
+ */
+configuration {
+    modi: "drun,run";
+    show-icons: true;
+    icon-theme: "Papirus";
+    drun-display-format: "{name}";
+    display-drun: "Apps";
+    display-run: "Run";
+    matching: "fuzzy";
+    sorting-method: "fzf";
+    case-sensitive: false;
+    terminal: "kitty";
+}
+
+* {
+    bg: #11161b;
+    surface: #171d23;
+    surface-high: #222a31;
+    outline: #3a454e;
+    fg: #f3eee9;
+    muted: #b6bec5;
+    accent: #e96f4b;
+    on-accent: #2a130b;
+    background-color: @bg;
+    text-color: @fg;
+    border-color: @outline;
+    font: "JetBrains Mono 11";
+}
+
+window {
+    width: 760px;
+    height: 560px;
+    location: center;
+    anchor: center;
+    background-color: @bg;
+    border: 2px;
+    border-color: @outline;
+    border-radius: 22px;
+    padding: 0px;
+}
+
+mainbox {
+    padding: 16px;
+    spacing: 14px;
+}
+
+inputbar {
+    background-color: @surface;
+    border: 1px;
+    border-color: @outline;
+    border-radius: 14px;
+    padding: 10px 16px;
+    spacing: 10px;
+    children: [entry];
+}
+
+entry {
+    background-color: transparent;
+    text-color: @fg;
+    placeholder: "Search applications…";
+    placeholder-color: @muted;
+    font: "JetBrains Mono 13";
+    cursor: text;
+}
+
+listview {
+    columns: 4;
+    lines: 3;
+    flow: horizontal;
+    fixed-columns: true;
+    fixed-height: true;
+    dynamic: false;
+    scrollbar: false;
+    spacing: 8px;
+    padding: 0px;
+}
+
+element {
+    orientation: vertical;
+    children: [element-icon, element-text];
+    border: 1px;
+    border-radius: 14px;
+    padding: 12px 8px;
+    spacing: 8px;
+}
+
+element normal.normal,
+element alternate.normal {
+    background-color: @surface;
+    border-color: @surface-high;
+    text-color: @fg;
+}
+
+element selected.normal {
+    background-color: @accent;
+    border-color: @accent;
+    text-color: @on-accent;
+}
+
+element-icon {
+    size: 64px;
+    horizontal-align: 0.5;
+    vertical-align: 0.5;
+}
+
+element-text {
+    horizontal-align: 0.5;
+    vertical-align: 0.5;
+    highlight: none;
+    text-color: inherit;
+    font: "JetBrains Mono 10";
+}
+
+scrollbar {
+    width: 0px;
+}

@@ -116,6 +116,7 @@ copy_path /usr/local/sbin/aetheros-tune
 copy_path /usr/local/sbin/aetheros-postinstall
 
 copy_path /usr/share/aetheros
+copy_path /usr/share/firefox-esr/distribution/extensions
 copy_path /usr/share/applications/aetherhub.desktop
 copy_path /usr/share/applications/aetherstore.desktop
 copy_path /usr/share/applications/aetheros-welcome.desktop

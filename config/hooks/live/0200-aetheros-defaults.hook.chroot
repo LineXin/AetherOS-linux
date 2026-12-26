@@ -53,3 +53,21 @@ print(f"Installed GNOME extension {uuid} ({ext_id})")
 PY
     done
 fi
+
+# Bundle privacy and content-blocking Firefox extensions. Firefox installs
+# XPI files from distribution/extensions automatically for every profile.
+if command -v curl >/dev/null 2>&1 && [ -d /usr/share/firefox-esr/distribution ]; then
+    FFEXT_DIR=/usr/share/firefox-esr/distribution/extensions
+    install -d -m 0755 "$FFEXT_DIR"
+    for ffext_spec in \
+        "uBlock0@raymondhill.net|https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi" \
+        "jid1-MnnxcxisBPnSXQ@jetpack|https://addons.mozilla.org/firefox/downloads/latest/privacy-badger17/latest.xpi"; do
+        ffext_id="${ffext_spec%%|*}"
+        ffext_url="${ffext_spec#*|}"
+        if curl -fsSL --retry 3 "$ffext_url" -o "$FFEXT_DIR/$ffext_id.xpi.tmp"; then
+            mv -f "$FFEXT_DIR/$ffext_id.xpi.tmp" "$FFEXT_DIR/$ffext_id.xpi"
+        else
+            rm -f "$FFEXT_DIR/$ffext_id.xpi.tmp"
+        fi
+    done
+fi
