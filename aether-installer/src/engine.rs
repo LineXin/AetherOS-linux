@@ -343,6 +343,9 @@ fn prepare_clean_disk(disk: &str, confirmation: &str, uefi: bool) -> Result<Layo
     if !safe_device(disk) {
         return Err("Invalid disk path.".into());
     }
+    if disk.trim_start_matches("/dev/").starts_with("zram") {
+        return Err("The selected target cannot be a ZRAM (in-memory) block device.".into());
+    }
     if confirmation != format!("ERASE {disk}") {
         return Err(format!("Confirmation did not match. Type exactly: ERASE {disk}"));
     }

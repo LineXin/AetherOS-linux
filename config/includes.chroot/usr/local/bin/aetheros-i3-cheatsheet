@@ -23,7 +23,7 @@ KEYBINDS = [
     ("Super + Shift + 1..0", "Move window to workspace 1..10"),
     ("Super + D", "Enter resize mode (Esc/Enter to exit)"),
     ("Print / Super + Shift + S", "Take screenshot (Flameshot)"),
-    ("Super + M", "Lock screen (i3lock)"),
+    ("Super + M", "Power menu (wlogout)"),
     ("Super + Shift + C / R", "Reload config / Restart i3"),
     ("Super + Shift + E", "Exit i3 session"),
     ("Super + F1", "Open this guide again anytime"),

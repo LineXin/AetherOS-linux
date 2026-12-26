@@ -366,7 +366,13 @@ fn detected_disks() -> Vec<String> {
     json.get("blockdevices")
         .and_then(|v| v.as_array())
         .map(|devices| devices.iter()
-            .filter(|d| d.get("type").and_then(|v| v.as_str()) == Some("disk"))
+            .filter(|d| {
+                d.get("type").and_then(|v| v.as_str()) == Some("disk")
+                    && !d.get("name")
+                        .and_then(|v| v.as_str())
+                        .map(|name| name.starts_with("zram"))
+                        .unwrap_or(false)
+            })
             .map(|d| {
                 let name = d.get("name").and_then(|v| v.as_str()).unwrap_or("unknown");
                 let size = d.get("size").and_then(|v| v.as_str()).unwrap_or("unknown size");

@@ -32,6 +32,12 @@ gaps inner 10
 smart_gaps on
 default_border pixel 2
 
+# Keep the AetherOS Welcome screen floating and centered instead of tiled
+for_window [class="(?i)aetheros[-.]?welcome"] floating enable
+for_window [class="(?i)aetheros[-.]?welcome"] move position center
+for_window [title="(?i)^AetherOS Welcome$"] floating enable
+for_window [title="(?i)^AetherOS Welcome$"] move position center
+
 # Window colors (derived from img2.png)
 client.focused          #e06236 #1c1d22 #e6dfd9 #e06236 #e06236
 client.unfocused        #3a383c #111113 #a69f98 #3a383c #3a383c
@@ -103,8 +109,8 @@ bindsym $mod+a focus parent
 bindsym Print exec flameshot gui
 bindsym $mod+Shift+s exec flameshot gui
 
-# Lock screen
-bindsym $mod+m exec --no-startup-id i3lock -c 111113
+# Power menu (wlogout: lock, logout, suspend, reboot, shutdown)
+bindsym $mod+m exec --no-startup-id wlogout
 
 # Workspaces
 set $ws1 "1"

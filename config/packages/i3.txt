@@ -1,6 +1,7 @@
 i3
 i3status
 i3lock
+wlogout
 xss-lock
 dex
 rofi
